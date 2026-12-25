@@ -13,12 +13,20 @@ const ORDINALS: Readonly<Record<number, string>> = { 1: '1st', 2: '2nd', 3: '3rd
 
 const COOLANT_NOT_READ = 'Coolant was not read';
 
+const EN_NUM = numberFormat('en');
+
+const formatBytesEn = (bytes: number): string => {
+  if (bytes < 1024) return '< 1 KB';
+  if (bytes < 1024 * 1024) return `${EN_NUM.grouped(Math.round(bytes / 1024))} KB`;
+  return `${EN_NUM.fixed(bytes / (1024 * 1024), 1)} MB`;
+};
+
 /** The English texts. */
 export const EN = {
   lang: 'en' as Language,
 
   /** How numbers are written. */
-  num: numberFormat('en'),
+  num: EN_NUM,
 
   /** Month names as they stand after a day number. */
   months: [
@@ -161,6 +169,11 @@ export const EN = {
     loadingReplay: 'Loading the replay…',
     tooShort: 'Too few readings to replay',
     share: 'Share trip',
+    delete: 'Delete trip',
+    deleteTitle: 'Delete trip?',
+    deleteConfirm: (date: string): string => `Delete the trip from ${date}? This cannot be undone.`,
+    cancel: 'Cancel',
+    deleteAction: 'Delete',
     loading: 'Loading trips…',
     empty: 'No trips yet. Connect on the Connect tab to record one.',
   },
@@ -392,6 +405,7 @@ export const EN = {
       vehicle: 'Vehicle',
       adapter: 'OBD-II adapter',
       display: 'Display',
+      storage: 'Storage',
       about: 'About',
     },
     vehicle: {
@@ -418,6 +432,19 @@ export const EN = {
       current: 'English',
       openSystem: 'System settings',
       note: 'Ratio OBD follows the app language set in your device settings.',
+    },
+    storage: {
+      loading: 'Calculating…',
+      empty: 'No trips stored',
+      summary: (trips: number, approxBytes: number): string =>
+        `${trips} ${trips === 1 ? 'trip' : 'trips'} · ${formatBytesEn(approxBytes)}`,
+      deleteAll: 'Delete all trips',
+      deleteAllTitle: 'Delete all trips?',
+      deleteAllConfirm: (trips: number): string =>
+        `Delete all ${trips} ${trips === 1 ? 'trip' : 'trips'} and recorded readings? Your adapter, vehicle profile, and unit settings will stay.`,
+      cancel: 'Cancel',
+      deleteAllAction: 'Delete all',
+      busyHint: 'Disconnect and wait for any scan to finish before deleting trips.',
     },
     about: {
       version: (version: string): string => `Ratio OBD v${version}`,

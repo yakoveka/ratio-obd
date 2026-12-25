@@ -11,6 +11,14 @@ import { GLOSSARY_RU } from './glossary.ru';
 
 const COOLANT_NOT_READ = 'Температура антифриза не прочитана';
 
+const RU_NUM = numberFormat('ru');
+
+const formatBytesRu = (bytes: number): string => {
+  if (bytes < 1024) return '< 1 КБ';
+  if (bytes < 1024 * 1024) return `${RU_NUM.grouped(Math.round(bytes / 1024))} КБ`;
+  return `${RU_NUM.fixed(bytes / (1024 * 1024), 1)} МБ`;
+};
+
 const UNITS: Readonly<Record<string, string>> = {
   'km/h': 'км/ч',
   mph: 'миль/ч',
@@ -232,6 +240,11 @@ export const RU: Messages = {
     loadingReplay: 'Загрузка повтора…',
     tooShort: 'Слишком мало показаний для повтора',
     share: 'Поделиться поездкой',
+    delete: 'Удалить поездку',
+    deleteTitle: 'Удалить поездку?',
+    deleteConfirm: (date: string): string => `Удалить поездку от ${date}? Это действие нельзя отменить.`,
+    cancel: 'Отмена',
+    deleteAction: 'Удалить',
     loading: 'Загрузка поездок…',
     empty: 'Поездок пока нет. Подключитесь на вкладке «Связь», чтобы записать первую.',
   },
@@ -464,6 +477,7 @@ export const RU: Messages = {
       vehicle: 'Машина',
       adapter: 'Адаптер OBD-II',
       display: 'Отображение',
+      storage: 'Хранилище',
       about: 'О приложении',
     },
     vehicle: {
@@ -490,6 +504,19 @@ export const RU: Messages = {
       current: 'Русский',
       openSystem: 'Системные настройки',
       note: 'Язык Ratio OBD задаётся в системных настройках устройства.',
+    },
+    storage: {
+      loading: 'Подсчёт…',
+      empty: 'Нет сохранённых поездок',
+      summary: (trips: number, approxBytes: number): string =>
+        `${trips} ${pluralRu(trips, 'поездка', 'поездки', 'поездок')} · ${formatBytesRu(approxBytes)}`,
+      deleteAll: 'Удалить все поездки',
+      deleteAllTitle: 'Удалить все поездки?',
+      deleteAllConfirm: (trips: number): string =>
+        `Удалить все ${trips} ${pluralRu(trips, 'поездку', 'поездки', 'поездок')} и записанные показания? Настройки адаптера, профиля машины и единиц останутся.`,
+      cancel: 'Отмена',
+      deleteAllAction: 'Удалить всё',
+      busyHint: 'Отключитесь и дождитесь окончания скана, чтобы удалить поездки.',
     },
     about: {
       version: (version: string): string => `Ratio OBD, версия ${version}`,

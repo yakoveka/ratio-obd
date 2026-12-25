@@ -1,10 +1,12 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, Pressable, FlatList, StyleSheet, useWindowDimensions } from 'react-native';
+import { Alert, View, Text, Pressable, FlatList, StyleSheet, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { useStore } from 'zustand';
 import { PRINT_SCALE, type FanPoint } from '../core/analysis/gearFan';
 import type { GearPeak } from '../core/analysis/summary';
 import { formatDistance, formatTemp, type UnitSystem } from '../core/i18n/units';
 import type { VehicleProfile } from '../core/vehicles/generic';
+import { getLiveSessionStore } from '../hooks/useLiveSession';
 import { useTrips } from '../hooks/useTrips';
 import { useTripTimeline } from '../hooks/useTripTimeline';
 import { useUnitSystem } from '../hooks/useUnitSystem';
@@ -94,7 +96,8 @@ const OpenTrip = ({ trip, profile, width }: OpenTripProps): React.JSX.Element =>
 const TripHistoryScreen = (): React.JSX.Element => {
   const { profile } = useVehicleProfile();
   const { units } = useUnitSystem();
-  const { trips, error, refresh, share } = useTrips();
+  const { trips, error, refresh, share, remove } = useTrips();
+  const activeTripId = useStore(getLiveSessionStore(), (s): string | null => s.tripId);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const printWidth = useWindowDimensions().width - 2 * GUTTER;
   useFocusEffect(
@@ -103,8 +106,26 @@ const TripHistoryScreen = (): React.JSX.Element => {
     }, [refresh]),
   );
 
+  const confirmDelete = (trip: TripListItem): void => {
+    Alert.alert(M.trips.deleteTitle, M.trips.deleteConfirm(tripDate(trip.startedAt)), [
+      { text: M.trips.cancel, style: 'cancel' },
+      {
+        text: M.trips.deleteAction,
+        style: 'destructive',
+        onPress: (): void => {
+          void remove(trip).then((deleted: boolean): void => {
+            if (deleted) {
+              setExpandedId((current: string | null): string | null => (current === trip.id ? null : current));
+            }
+          });
+        },
+      },
+    ]);
+  };
+
   const renderTrip = ({ item }: { item: TripListItem }): React.JSX.Element => {
     const open = expandedId === item.id;
+    const isEnded = item.endedAt !== null && item.id !== activeTripId;
     return (
       <View style={[styles.trip, open && styles.open]}>
         <Pressable
@@ -124,7 +145,7 @@ const TripHistoryScreen = (): React.JSX.Element => {
         </Pressable>
         {open && (
           <>
-            {item.endedAt !== null && <OpenTrip trip={item} profile={profile} width={printWidth} />}
+            {isEnded && <OpenTrip trip={item} profile={profile} width={printWidth} />}
             {detailLines(item, units).map(
               (line: string): React.JSX.Element => (
                 <Text key={line} style={text.body}>
@@ -132,7 +153,18 @@ const TripHistoryScreen = (): React.JSX.Element => {
                 </Text>
               ),
             )}
-            {item.endedAt !== null && <Button title={M.trips.share} onPress={(): void => share(item)} />}
+            {isEnded && (
+              <>
+                <Button title={M.trips.share} onPress={(): void => share(item)} />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={(): void => confirmDelete(item)}
+                  style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.deleteText}>{M.trips.delete}</Text>
+                </Pressable>
+              </>
+            )}
           </>
         )}
       </View>
@@ -146,7 +178,7 @@ const TripHistoryScreen = (): React.JSX.Element => {
       <FlatList
         style={styles.list}
         data={trips ?? []}
-        extraData={`${expandedId ?? ''}:${units}`}
+        extraData={`${expandedId ?? ''}:${units}:${activeTripId ?? ''}`}
         keyExtractor={(trip: TripListItem): string => trip.id}
         ListEmptyComponent={
           <Text style={text.muted}>{trips === null ? M.trips.loading : M.trips.empty}</Text>
@@ -171,6 +203,18 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: COLORS.text,
   },
+  deleteButton: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+  },
+  deleteText: {
+    fontFamily: FONTS.semibold,
+    fontSize: 16,
+    color: COLORS.error,
+  },
+  pressed: { opacity: 0.8 },
 });
 
 export default TripHistoryScreen;

@@ -112,6 +112,67 @@ export const endTrip = async (db: SqlDb, id: string, endedAt: string): Promise<v
   await db.runAsync('UPDATE trips SET ended_at = ? WHERE id = ?', [endedAt, id]);
 };
 
+/** Approximate counts and used SQLite bytes for stored trips. */
+export interface TripStorageStats {
+  trips: number;
+  readings: number;
+  approxBytes: number;
+}
+
+/**
+ * Deletes one ended trip together with its `readings` and `raw_log` rows in one transaction. Returns `false` if the
+ * trip does not exist, and throws if the trip is still open (`ended_at` is null).
+ */
+export const deleteTrip = async (db: SqlDb, id: string): Promise<boolean> => {
+  let deleted = false;
+  await db.withTransactionAsync(async (): Promise<void> => {
+    const trip = await db.getFirstAsync<{ ended_at: string | null }>('SELECT ended_at FROM trips WHERE id = ?', [id]);
+    if (trip === null) return;
+    if (trip.ended_at === null) throw new Error('Cannot delete an active trip');
+    await db.runAsync('DELETE FROM readings WHERE trip_id = ?', [id]);
+    await db.runAsync('DELETE FROM raw_log WHERE trip_id = ?', [id]);
+    await db.runAsync('DELETE FROM trips WHERE id = ?', [id]);
+    deleted = true;
+  });
+  return deleted;
+};
+
+/**
+ * Deletes every recorded trip together with all `readings` and `raw_log` rows while preserving `settings`, then
+ * vacuums the database to reclaim disk space. Throws if any trip is still open (`ended_at` is null).
+ */
+export const deleteAllTrips = async (db: SqlDb): Promise<number> => {
+  let deleted = 0;
+  await db.withTransactionAsync(async (): Promise<void> => {
+    const open = await db.getFirstAsync<{ count: number }>(
+      'SELECT count(*) AS count FROM trips WHERE ended_at IS NULL',
+    );
+    if ((open?.count ?? 0) > 0) throw new Error('Cannot delete trips while a trip is active');
+    await db.runAsync('DELETE FROM readings');
+    await db.runAsync('DELETE FROM raw_log');
+    const result = await db.runAsync('DELETE FROM trips');
+    deleted = result.changes;
+  });
+  if (deleted > 0) await db.execAsync('VACUUM');
+  return deleted;
+};
+
+/** Counts stored trips and readings and estimates active SQLite storage size in bytes. */
+export const getTripStorageStats = async (db: SqlDb): Promise<TripStorageStats> => {
+  const counts = await db.getFirstAsync<{ trips: number; readings: number }>(
+    'SELECT (SELECT count(*) FROM trips) AS trips, (SELECT count(*) FROM readings) AS readings',
+  );
+  const pageCount = (await db.getFirstAsync<{ page_count: number }>('PRAGMA page_count'))?.page_count ?? 0;
+  const freelistCount =
+    (await db.getFirstAsync<{ freelist_count: number }>('PRAGMA freelist_count'))?.freelist_count ?? 0;
+  const pageSize = (await db.getFirstAsync<{ page_size: number }>('PRAGMA page_size'))?.page_size ?? 0;
+  return {
+    trips: counts?.trips ?? 0,
+    readings: counts?.readings ?? 0,
+    approxBytes: Math.max(0, (pageCount - freelistCount) * pageSize),
+  };
+};
+
 /** Rows per multi-row INSERT statement. */
 const CHUNK = 100;
 

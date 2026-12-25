@@ -82,6 +82,9 @@ describe('Russian texts', () => {
       'X, 2 поездки',
       'X, 5 поездок',
     ]);
+    expect(RU.settings.storage.summary(1, 512)).toBe('1 поездка · < 1 КБ');
+    expect(RU.settings.storage.summary(2, 24576)).toBe('2 поездки · 24 КБ');
+    expect(RU.settings.storage.summary(5, 1_572_864)).toBe('5 поездок · 1,5 МБ');
   });
 
   it('separates gear peaks so that decimal commas stay readable', () => {

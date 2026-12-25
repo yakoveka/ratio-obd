@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import appConfig from '../../app.json';
 import { AdapterPickerSheet } from '../components/AdapterPickerSheet';
 import { Screen, text } from '../components/ui';
 import { VehicleProfilePickerSheet } from '../components/VehicleProfilePickerSheet';
 import type { UnitSystem } from '../core/i18n/units';
 import { useAdapter } from '../hooks/useAdapter';
+import { useTripStorage } from '../hooks/useTripStorage';
 import { useUnitSystem } from '../hooks/useUnitSystem';
 import { useVehicleProfile, useVehicleProfileBusy } from '../hooks/useVehicleProfile';
 import { M } from '../i18n';
@@ -43,11 +45,19 @@ const SettingsScreen = (): React.JSX.Element => {
   const busy = useVehicleProfileBusy();
   const { adapter, select: selectAdapter, clear: clearAdapter } = useAdapter();
   const { units, select: selectUnits } = useUnitSystem();
+  const { stats, deleting, error: storageError, refresh: refreshStorage, clearAll } = useTripStorage();
   const [profilePickerOpen, setProfilePickerOpen] = useState(false);
   const [adapterPickerOpen, setAdapterPickerOpen] = useState(false);
   const [linkError, setLinkError] = useState(false);
 
+  useFocusEffect(
+    useCallback((): void => {
+      refreshStorage();
+    }, [refreshStorage]),
+  );
+
   const isGeneric = profile.ecus.length === 0 && profile.gears.length === 0;
+  const canDeleteAll = !busy && !deleting && stats !== null && stats.trips > 0;
 
   const handleSelectProfile = (profileId: string): void => {
     setProfilePickerOpen(false);
@@ -71,6 +81,20 @@ const SettingsScreen = (): React.JSX.Element => {
   const handleOpenPrivacyPolicy = (): void => {
     setLinkError(false);
     void Linking.openURL(PRIVACY_POLICY_URL).catch((): void => setLinkError(true));
+  };
+
+  const handleDeleteAllTrips = (): void => {
+    if (!canDeleteAll || stats === null) return;
+    Alert.alert(M.settings.storage.deleteAllTitle, M.settings.storage.deleteAllConfirm(stats.trips), [
+      { text: M.settings.storage.cancel, style: 'cancel' },
+      {
+        text: M.settings.storage.deleteAllAction,
+        style: 'destructive',
+        onPress: (): void => {
+          void clearAll();
+        },
+      },
+    ]);
   };
 
   return (
@@ -170,6 +194,32 @@ const SettingsScreen = (): React.JSX.Element => {
             </Pressable>
           </View>
           <Text style={styles.note}>{M.settings.language.note}</Text>
+        </View>
+
+        <Text style={styles.sectionTitle}>{M.settings.sections.storage}</Text>
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={styles.rowMain}>
+              <Text style={stats === null || stats.trips === 0 ? text.muted : text.body}>
+                {stats === null
+                  ? M.settings.storage.loading
+                  : stats.trips === 0
+                    ? M.settings.storage.empty
+                    : M.settings.storage.summary(stats.trips, stats.approxBytes)}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canDeleteAll }}
+              disabled={!canDeleteAll}
+              onPress={handleDeleteAllTrips}
+              style={[styles.actionButton, !canDeleteAll && styles.disabled]}
+            >
+              <Text style={styles.forgetText}>{M.settings.storage.deleteAll}</Text>
+            </Pressable>
+          </View>
+          {busy && <Text style={styles.busyHint}>{M.settings.storage.busyHint}</Text>}
+          {storageError !== null && <Text style={text.error}>{storageError}</Text>}
         </View>
 
         <Text style={styles.sectionTitle}>{M.settings.sections.about}</Text>

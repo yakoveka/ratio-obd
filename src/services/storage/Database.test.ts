@@ -9,7 +9,10 @@ import { loadSupported } from '../../../test/fixtures';
 import { openNodeDb } from '../../../test/nodeSqlite';
 import {
   createTrip,
+  deleteAllTrips,
+  deleteTrip,
   endTrip,
+  getTripStorageStats,
   MIGRATIONS,
   migrate,
   setTripInfo,
@@ -239,5 +242,107 @@ describe('TripRecorder', () => {
     expect(calls).toBe(0);
     await rec.close();
     expect(calls).toBe(1);
+  });
+});
+
+describe('trip deletion and storage stats', () => {
+  const TRIP_2 = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+  const ENDED = '2026-11-17T09:40:00.000Z';
+
+  const populateTrip = async (db: SqlDb, id: string, startedAt: string, endedAt: string | null): Promise<void> => {
+    await createTrip(db, id, startedAt);
+    const rec = new TripRecorder(db, id, { flushMs: 60_000 });
+    for (let i = 0; i < 50; i += 1) {
+      rec.addRow(row(1794650000 + i, 0x0c, 1000 + i));
+      rec.addRawLine(`1794650000.${i} >> 010C`);
+    }
+    await rec.close();
+    if (endedAt !== null) await endTrip(db, id, endedAt);
+  };
+
+  it('deleteTrip removes readings, raw_log, and the trip row while preserving other trips and settings', async () => {
+    const db = openNodeDb();
+    await migrate(db);
+    await db.runAsync('INSERT INTO settings (key, value) VALUES (?, ?)', ['unit_system', 'metric']);
+    await populateTrip(db, TRIP, STARTED, ENDED);
+    await populateTrip(db, TRIP_2, '2026-11-18T09:00:00.000Z', '2026-11-18T09:30:00.000Z');
+
+    expect(await deleteTrip(db, TRIP)).toBe(true);
+    expect(await deleteTrip(db, 'nonexistent-id')).toBe(false);
+
+    const remainingTrips = await db.getAllAsync<{ id: string }>('SELECT id FROM trips');
+    expect(remainingTrips).toEqual([{ id: TRIP_2 }]);
+    expect(
+      await db.getFirstAsync<{ count: number }>('SELECT count(*) AS count FROM readings WHERE trip_id = ?', [TRIP]),
+    ).toEqual({ count: 0 });
+    expect(
+      await db.getFirstAsync<{ count: number }>('SELECT count(*) AS count FROM raw_log WHERE trip_id = ?', [TRIP]),
+    ).toEqual({ count: 0 });
+    expect(
+      await db.getFirstAsync<{ count: number }>('SELECT count(*) AS count FROM readings WHERE trip_id = ?', [TRIP_2]),
+    ).toEqual({ count: 50 });
+    expect(
+      await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', ['unit_system']),
+    ).toEqual({ value: 'metric' });
+  });
+
+  it('deleteTrip refuses to delete an active open trip', async () => {
+    const db = openNodeDb();
+    await migrate(db);
+    await populateTrip(db, TRIP, STARTED, null);
+
+    await expect(deleteTrip(db, TRIP)).rejects.toThrow('active');
+    expect(await db.getFirstAsync<{ count: number }>('SELECT count(*) AS count FROM trips')).toEqual({ count: 1 });
+    expect(await db.getFirstAsync<{ count: number }>('SELECT count(*) AS count FROM readings')).toEqual({ count: 50 });
+  });
+
+  it('deleteAllTrips clears all trips, readings, and raw_log while keeping settings', async () => {
+    const db = openNodeDb();
+    await migrate(db);
+    await db.runAsync('INSERT INTO settings (key, value) VALUES (?, ?)', ['vehicle_profile', 'gp5']);
+    await populateTrip(db, TRIP, STARTED, ENDED);
+    await populateTrip(db, TRIP_2, '2026-11-18T09:00:00.000Z', '2026-11-18T09:30:00.000Z');
+
+    expect(await deleteAllTrips(db)).toBe(2);
+    expect(await deleteAllTrips(db)).toBe(0);
+
+    expect(await db.getFirstAsync<{ count: number }>('SELECT count(*) AS count FROM trips')).toEqual({ count: 0 });
+    expect(await db.getFirstAsync<{ count: number }>('SELECT count(*) AS count FROM readings')).toEqual({ count: 0 });
+    expect(await db.getFirstAsync<{ count: number }>('SELECT count(*) AS count FROM raw_log')).toEqual({ count: 0 });
+    expect(
+      await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', ['vehicle_profile']),
+    ).toEqual({ value: 'gp5' });
+  });
+
+  it('deleteAllTrips refuses when an active open trip exists', async () => {
+    const db = openNodeDb();
+    await migrate(db);
+    await populateTrip(db, TRIP, STARTED, ENDED);
+    await populateTrip(db, TRIP_2, '2026-11-18T09:00:00.000Z', null);
+
+    await expect(deleteAllTrips(db)).rejects.toThrow('active');
+    expect(await db.getFirstAsync<{ count: number }>('SELECT count(*) AS count FROM trips')).toEqual({ count: 2 });
+  });
+
+  it('getTripStorageStats reports counts and approximate used bytes before and after deletion', async () => {
+    const db = openNodeDb();
+    await migrate(db);
+    const empty = await getTripStorageStats(db);
+    expect(empty.trips).toBe(0);
+    expect(empty.readings).toBe(0);
+    expect(empty.approxBytes).toBeGreaterThanOrEqual(0);
+
+    await populateTrip(db, TRIP, STARTED, ENDED);
+    await populateTrip(db, TRIP_2, '2026-11-18T09:00:00.000Z', '2026-11-18T09:30:00.000Z');
+    const full = await getTripStorageStats(db);
+    expect(full.trips).toBe(2);
+    expect(full.readings).toBe(100);
+    expect(full.approxBytes).toBeGreaterThan(empty.approxBytes);
+
+    await deleteAllTrips(db);
+    const afterClear = await getTripStorageStats(db);
+    expect(afterClear.trips).toBe(0);
+    expect(afterClear.readings).toBe(0);
+    expect(afterClear.approxBytes).toBeLessThan(full.approxBytes);
   });
 });
