@@ -41,6 +41,7 @@ export interface TripHealth {
   tripId: string;
   startedAt: string;
   checks: HealthCheck[];
+  isDemo: boolean;
 }
 
 /** The columns {@link latestTripHealth} reads from the newest ended trip. */
@@ -48,23 +49,32 @@ interface LatestTripRow {
   id: string;
   startedAt: string;
   diagnostics: string | null;
+  isDemo: number;
 }
 
 /** The stored diagnostics of a trip, or `null` when the column is empty. */
 const parseDiagnostics = (text: string | null): Diagnostics | null =>
   text === null ? null : DiagnosticsSchema.parse(JSON.parse(text) as unknown);
 
-/** Highest `distance_since_clear` per ECU across earlier ended trips (excluding `tripId`). */
-const priorDistanceSinceClear = async (db: SqlDb, tripId: string): Promise<Record<string, number>> => {
+/**
+ * Highest `distance_since_clear` per ECU across earlier ended trips (excluding `tripId`), scoped to real trips or
+ * demo trips matching `isDemo` so sample data never affects real baselines.
+ */
+const priorDistanceSinceClear = async (
+  db: SqlDb,
+  tripId: string,
+  isDemo: number,
+): Promise<Record<string, number>> => {
   const priorRows = await db.getAllAsync<{ ecu: string; maxKm: number }>(
     `SELECT COALESCE(r.ecu, '?') AS ecu, MAX(r.value) AS maxKm
      FROM readings r
      INNER JOIN trips t ON t.id = r.trip_id
      WHERE t.ended_at IS NOT NULL
        AND t.id != ?
+       AND t.is_demo = ?
        AND r.name = 'distance_since_clear'
      GROUP BY COALESCE(r.ecu, '?')`,
-    [tripId],
+    [tripId, isDemo],
   );
   const out: Record<string, number> = {};
   for (const row of priorRows) out[row.ecu] = row.maxKm;
@@ -79,18 +89,19 @@ export const latestTripHealth = async (
   units: UnitSystem = DEFAULT_UNIT_SYSTEM,
 ): Promise<TripHealth | null> => {
   const trip = await db.getFirstAsync<LatestTripRow>(
-    'SELECT id, started_at AS startedAt, diagnostics FROM trips WHERE ended_at IS NOT NULL ORDER BY started_at DESC LIMIT 1',
+    'SELECT id, started_at AS startedAt, diagnostics, is_demo AS isDemo FROM trips WHERE ended_at IS NOT NULL ORDER BY started_at DESC LIMIT 1',
   );
   if (trip === null) return null;
   const [rows, prior] = await Promise.all([
     db.getAllAsync<SummaryRow>('SELECT t, ecu, name, value FROM readings WHERE trip_id = ? ORDER BY rowid', [trip.id]),
-    priorDistanceSinceClear(db, trip.id),
+    priorDistanceSinceClear(db, trip.id, trip.isDemo),
   ]);
   const diagnostics = parseDiagnostics(trip.diagnostics);
   return {
     tripId: trip.id,
     startedAt: trip.startedAt,
     checks: healthChecks({ rows, diagnostics, priorDistanceSinceClear: prior }, profile, m, units),
+    isDemo: trip.isDemo === 1,
   };
 };
 

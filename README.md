@@ -10,6 +10,7 @@ Read-only OBD-II telemetry, trip logging, and plain-language diagnostics app for
 - **Trip logging & replay:** Local SQLite storage, trip summaries, synchronized engine/electric and 12V timeline charts, interactive replay, and folder export (`readings.csv`, `raw.log`, `supported.json`, `diagnostics.json`).
 - **Health checks & trends:** Plain-language checks with explicit basis (`Standard`, `Measured`, `Hypothesis`) and cross-trip trend charts.
 - **One-tap scan report:** Fault codes with bundled offline SAE J2012 descriptions, readiness monitors, distance since clear, key sensor snapshot, and Mode 09 vehicle info, shareable as a standalone HTML file.
+- **Built-in demo data:** Load bundled synthetic sample trips and a sample scan report from empty states or Settings to explore Trips replay, Gear Fan, Health checks, Trends, and Scan without an adapter, and clear them in one tap without touching real trips.
 - **Bilingual:** English and Russian (`src/core/i18n/`).
 - **Free v1:** Fully offline, no account, no cloud sync, no paywall.
 

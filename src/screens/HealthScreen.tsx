@@ -1,14 +1,15 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { Pressable, View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import type { HealthCheck, HealthStatus } from '../core/analysis/health';
+import { useDemoData } from '../hooks/useDemoData';
 import { useHealth } from '../hooks/useHealth';
 import { useTrends } from '../hooks/useTrends';
 import { useVehicleProfile } from '../hooks/useVehicleProfile';
 import { HealthTrends } from '../components/HealthTrends';
 import { tripDate } from '../components/tripDate';
-import { Screen, text } from '../components/ui';
+import { Button, Screen, text } from '../components/ui';
 import { M } from '../i18n';
 import { COLORS, FONTS, GUTTER } from '../theme';
 
@@ -34,24 +35,61 @@ const HealthScreen = (): React.JSX.Element => {
   const { profile } = useVehicleProfile();
   const { health, error, refresh } = useHealth();
   const { trends, error: trendsError, refresh: refreshTrends } = useTrends();
+  const demo = useDemoData();
   const [dragging, setDragging] = useState(false);
   const chartWidth = useWindowDimensions().width - 2 * GUTTER;
   useFocusEffect(
     useCallback((): void => {
       refresh();
       refreshTrends();
-    }, [refresh, refreshTrends]),
+      demo.refresh();
+    }, [refresh, refreshTrends, demo.refresh]),
   );
+
+  const handleLoadDemo = (): void => {
+    void demo.loadDemo().then((ok: boolean): void => {
+      if (ok) {
+        refresh();
+        refreshTrends();
+      }
+    });
+  };
+
+  const handleClearDemo = (): void => {
+    void demo.clearDemo().then((ok: boolean): void => {
+      if (ok) {
+        refresh();
+        refreshTrends();
+      }
+    });
+  };
 
   return (
     <Screen>
       <Text style={text.title}>{M.healthScreen.title}</Text>
       {error !== null && <Text style={text.error}>{error}</Text>}
+      {demo.error !== null && <Text style={text.error}>{demo.error}</Text>}
       {health === null && error === null && (
-        <Text style={text.muted}>{M.healthScreen.empty}</Text>
+        <View style={styles.emptyBox}>
+          <Text style={text.muted}>{M.healthScreen.empty}</Text>
+          <Button title={M.demo.tryButton} disabled={demo.busy} onPress={handleLoadDemo} />
+        </View>
       )}
       {health !== null && (
         <>
+          {health.isDemo && (
+            <View style={styles.demoBanner}>
+              <Text style={styles.demoBannerText}>{M.demo.banner}</Text>
+              <Pressable
+                accessibilityRole="button"
+                disabled={demo.busy}
+                onPress={handleClearDemo}
+                style={[styles.demoClear, demo.busy && styles.disabled]}
+              >
+                <Text style={styles.demoClearText}>{M.demo.clearShort}</Text>
+              </Pressable>
+            </View>
+          )}
           <Text style={text.muted}>{M.healthScreen.lastTrip(tripDate(health.startedAt))}</Text>
           <ScrollView scrollEnabled={!dragging}>
             {health.checks.map(
@@ -94,6 +132,23 @@ const styles = StyleSheet.create({
   status: { fontFamily: FONTS.semibold, fontSize: 15 },
   source: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 18, color: COLORS.muted, marginTop: 2 },
   footer: { ...StyleSheet.flatten(text.muted), marginTop: 28, marginBottom: 20 },
+  emptyBox: { marginTop: 8, gap: 12 },
+  demoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    backgroundColor: COLORS.raised,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  demoBannerText: { flex: 1, fontFamily: FONTS.medium, fontSize: 14, lineHeight: 20, color: COLORS.watch },
+  demoClear: { paddingVertical: 4, paddingHorizontal: 8 },
+  demoClearText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.error },
+  disabled: { opacity: 0.4 },
 });
 
 export default HealthScreen;

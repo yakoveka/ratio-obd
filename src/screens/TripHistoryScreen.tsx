@@ -7,6 +7,7 @@ import type { GearPeak } from '../core/analysis/summary';
 import { formatDistance, formatTemp, type UnitSystem } from '../core/i18n/units';
 import type { VehicleProfile } from '../core/vehicles/generic';
 import { getLiveSessionStore } from '../hooks/useLiveSession';
+import { useDemoData } from '../hooks/useDemoData';
 import { useTrips } from '../hooks/useTrips';
 import { useTripTimeline } from '../hooks/useTripTimeline';
 import { useUnitSystem } from '../hooks/useUnitSystem';
@@ -97,14 +98,33 @@ const TripHistoryScreen = (): React.JSX.Element => {
   const { profile } = useVehicleProfile();
   const { units } = useUnitSystem();
   const { trips, error, refresh, share, remove } = useTrips();
+  const demo = useDemoData();
   const activeTripId = useStore(getLiveSessionStore(), (s): string | null => s.tripId);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const printWidth = useWindowDimensions().width - 2 * GUTTER;
   useFocusEffect(
     useCallback((): void => {
       refresh();
-    }, [refresh]),
+      demo.refresh();
+    }, [refresh, demo.refresh]),
   );
+
+  const hasDemoTrips = trips?.some((t: TripListItem): boolean => t.isDemo) ?? false;
+
+  const handleLoadDemo = (): void => {
+    void demo.loadDemo().then((ok: boolean): void => {
+      if (ok) refresh();
+    });
+  };
+
+  const handleClearDemo = (): void => {
+    void demo.clearDemo().then((ok: boolean): void => {
+      if (ok) {
+        setExpandedId(null);
+        refresh();
+      }
+    });
+  };
 
   const confirmDelete = (trip: TripListItem): void => {
     Alert.alert(M.trips.deleteTitle, M.trips.deleteConfirm(tripDate(trip.startedAt)), [
@@ -138,7 +158,10 @@ const TripHistoryScreen = (): React.JSX.Element => {
             <GearFan profile={profile} scale={PRINT_SCALE} width={84} height={72} print={item.print ?? []} />
           )}
           <View style={styles.details}>
-            <Text style={styles.headline}>{headline(item, units)}</Text>
+            <View style={styles.headlineRow}>
+              <Text style={styles.headline}>{headline(item, units)}</Text>
+              {item.isDemo && <Text style={styles.sampleBadge}>{M.demo.badge}</Text>}
+            </View>
             <Text style={text.muted}>{tripDate(item.startedAt)}</Text>
             <Text style={text.muted}>{subtitle(item)}</Text>
           </View>
@@ -174,14 +197,33 @@ const TripHistoryScreen = (): React.JSX.Element => {
   return (
     <Screen>
       <Text style={text.title}>{M.trips.title}</Text>
+      {hasDemoTrips && (
+        <View style={styles.demoBanner}>
+          <Text style={styles.demoBannerText}>{M.demo.banner}</Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={demo.busy}
+            onPress={handleClearDemo}
+            style={[styles.demoClear, demo.busy && styles.disabled]}
+          >
+            <Text style={styles.demoClearText}>{M.demo.clearShort}</Text>
+          </Pressable>
+        </View>
+      )}
       {error !== null && <Text style={text.error}>{error}</Text>}
+      {demo.error !== null && <Text style={text.error}>{demo.error}</Text>}
       <FlatList
         style={styles.list}
         data={trips ?? []}
         extraData={`${expandedId ?? ''}:${units}:${activeTripId ?? ''}`}
         keyExtractor={(trip: TripListItem): string => trip.id}
         ListEmptyComponent={
-          <Text style={text.muted}>{trips === null ? M.trips.loading : M.trips.empty}</Text>
+          <View style={styles.emptyBox}>
+            <Text style={text.muted}>{trips === null ? M.trips.loading : M.trips.empty}</Text>
+            {trips !== null && (
+              <Button title={M.demo.tryButton} disabled={demo.busy} onPress={handleLoadDemo} />
+            )}
+          </View>
         }
         renderItem={renderTrip}
       />
@@ -196,6 +238,7 @@ const styles = StyleSheet.create({
   open: { backgroundColor: COLORS.raised, borderRadius: 22, paddingVertical: PANEL_PADDING, marginVertical: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   details: { flex: 1 },
+  headlineRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headline: {
     fontFamily: FONTS.semibold,
     fontSize: 24,
@@ -203,6 +246,33 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: COLORS.text,
   },
+  sampleBadge: {
+    fontFamily: FONTS.semibold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: COLORS.watch,
+    borderWidth: 1,
+    borderColor: COLORS.watch,
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  demoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    backgroundColor: COLORS.raised,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 12,
+  },
+  demoBannerText: { flex: 1, fontFamily: FONTS.medium, fontSize: 14, lineHeight: 20, color: COLORS.watch },
+  demoClear: { paddingVertical: 4, paddingHorizontal: 8 },
+  demoClearText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.error },
+  emptyBox: { paddingHorizontal: PANEL_PADDING, gap: 12 },
+  disabled: { opacity: 0.4 },
   deleteButton: {
     minHeight: 44,
     alignItems: 'center',

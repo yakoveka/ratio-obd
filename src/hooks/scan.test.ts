@@ -3,6 +3,7 @@
  * a second tap while the first scan runs.
  */
 
+import { buildDemoScan } from '../core/demo/sampleData';
 import type { ClosableLink } from '../core/obd/session';
 import { GENERIC, type VehicleProfile } from '../core/vehicles/generic';
 import { GP5 } from '../core/vehicles/gp5';
@@ -151,5 +152,32 @@ describe('createScanStore', () => {
     expect(store.getState().result?.ecus).toEqual(['0E']);
     expect(links[1]?.sent).toContain('ATSP7');
     expect(links[1]?.sent).toContain('ATSHDB33F1');
+  });
+
+  it('loads and clears a demo scan without touching BLE, and never clears a real scan', async () => {
+    let connects = 0;
+    const store = createScanStore(async (): Promise<ClosableLink> => {
+      connects += 1;
+      return new FakeLink(carReplies());
+    }, GENERIC);
+
+    store.getState().loadDemo(buildDemoScan(GENERIC));
+    expect(connects).toBe(0);
+    expect(store.getState().status).toBe('done');
+    expect(store.getState().isDemo).toBe(true);
+    expect(store.getState().result).not.toBeNull();
+
+    store.getState().clearDemo();
+    expect(store.getState().status).toBe('idle');
+    expect(store.getState().isDemo).toBe(false);
+    expect(store.getState().result).toBeNull();
+
+    // Real scan sets isDemo=false and clearDemo does not erase it.
+    await store.getState().run();
+    expect(connects).toBe(1);
+    expect(store.getState().isDemo).toBe(false);
+    store.getState().clearDemo();
+    expect(store.getState().status).toBe('done');
+    expect(store.getState().result?.ecus).toEqual(['7E8']);
   });
 });

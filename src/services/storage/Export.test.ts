@@ -111,8 +111,8 @@ describe('listTrips', () => {
     await rec.close();
 
     expect(await listTrips(db)).toEqual([
-      { id: open, startedAt: '2026-11-17T09:00:00.000Z', endedAt: null, readings: 2, summary: null, print: null },
-      { id: ended, startedAt: '2026-11-16T09:00:00.000Z', endedAt: '2026-11-16T10:00:00.000Z', readings: 0, summary: null, print: null },
+      { id: open, startedAt: '2026-11-17T09:00:00.000Z', endedAt: null, readings: 2, summary: null, print: null, isDemo: false },
+      { id: ended, startedAt: '2026-11-16T09:00:00.000Z', endedAt: '2026-11-16T10:00:00.000Z', readings: 0, summary: null, print: null, isDemo: false },
     ]);
   });
 });

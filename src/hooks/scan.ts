@@ -19,8 +19,14 @@ export interface ScanState {
   status: ScanStatus;
   result: ScanResult | null;
   error: Fault | null;
+  /** True when `result` came from bundled synthetic demo data rather than a real adapter scan. */
+  isDemo: boolean;
   /** Connects, scans, closes the link. Never rejects; no-op while scanning. */
   run: () => Promise<void>;
+  /** Loads a synthetic demo scan without touching BLE; no-op while scanning. */
+  loadDemo: (result: ScanResult) => void;
+  /** Clears the current scan only if it is demo data; never clears a real scan. */
+  clearDemo: () => void;
 }
 
 /**
@@ -39,19 +45,29 @@ export const createScanStore = (
     const run = async (): Promise<void> => {
       if (get().status === 'scanning') return;
 
-      set({ status: 'scanning', result: null, error: null });
+      set({ status: 'scanning', result: null, error: null, isDemo: false });
       let link: ClosableLink | null = null;
       try {
         const activeProfile = typeof profile === 'function' ? await profile() : profile;
         link = await connect();
         const result = await runScan(link, activeProfile, now);
-        set({ status: 'done', result });
+        set({ status: 'done', result, isDemo: false });
       } catch (e: unknown) {
-        set({ status: 'error', error: toFault(e) });
+        set({ status: 'error', error: toFault(e), isDemo: false });
       } finally {
         if (link !== null) await link.close().catch((): undefined => undefined);
       }
     };
 
-    return { status: 'idle', result: null, error: null, run };
+    const loadDemo = (result: ScanResult): void => {
+      if (get().status === 'scanning') return;
+      set({ status: 'done', result, error: null, isDemo: true });
+    };
+
+    const clearDemo = (): void => {
+      if (!get().isDemo) return;
+      set({ status: 'idle', result: null, error: null, isDemo: false });
+    };
+
+    return { status: 'idle', result: null, error: null, isDemo: false, run, loadDemo, clearDemo };
   });

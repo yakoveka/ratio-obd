@@ -42,6 +42,8 @@ export interface TripListItem {
   summary: TripSummary | null;
   /** The drive's points on the gear fan. */
   print: FanPoint[] | null;
+  /** True when the trip was loaded from bundled synthetic demo data. */
+  isDemo: boolean;
 }
 
 /** One trip row as stored: the summary and the print still JSON text. */
@@ -52,12 +54,13 @@ interface TripListRow {
   readings: number;
   summary: string | null;
   print: string | null;
+  isDemo: number;
 }
 
 /** Every trip, newest first, with its reading count, its cached summary and its print. */
 export const listTrips = async (db: SqlDb): Promise<TripListItem[]> => {
   const rows = await db.getAllAsync<TripListRow>(
-    'SELECT id, started_at AS startedAt, ended_at AS endedAt, (SELECT count(*) FROM readings r WHERE r.trip_id = trips.id) AS readings, summary, print FROM trips ORDER BY started_at DESC',
+    'SELECT id, started_at AS startedAt, ended_at AS endedAt, (SELECT count(*) FROM readings r WHERE r.trip_id = trips.id) AS readings, summary, print, is_demo AS isDemo FROM trips ORDER BY started_at DESC',
   );
   return rows.map(
     (row: TripListRow): TripListItem => ({
@@ -67,6 +70,7 @@ export const listTrips = async (db: SqlDb): Promise<TripListItem[]> => {
       readings: row.readings,
       summary: parseSummary(row.summary),
       print: parsePrint(row.print),
+      isDemo: row.isDemo === 1,
     }),
   );
 };

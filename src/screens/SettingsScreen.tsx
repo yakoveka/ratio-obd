@@ -7,6 +7,7 @@ import { Screen, text } from '../components/ui';
 import { VehicleProfilePickerSheet } from '../components/VehicleProfilePickerSheet';
 import type { UnitSystem } from '../core/i18n/units';
 import { useAdapter } from '../hooks/useAdapter';
+import { useDemoData } from '../hooks/useDemoData';
 import { useTripStorage } from '../hooks/useTripStorage';
 import { useUnitSystem } from '../hooks/useUnitSystem';
 import { useVehicleProfile, useVehicleProfileBusy } from '../hooks/useVehicleProfile';
@@ -46,6 +47,7 @@ const SettingsScreen = (): React.JSX.Element => {
   const { adapter, select: selectAdapter, clear: clearAdapter } = useAdapter();
   const { units, select: selectUnits } = useUnitSystem();
   const { stats, deleting, error: storageError, refresh: refreshStorage, clearAll } = useTripStorage();
+  const demo = useDemoData();
   const [profilePickerOpen, setProfilePickerOpen] = useState(false);
   const [adapterPickerOpen, setAdapterPickerOpen] = useState(false);
   const [linkError, setLinkError] = useState(false);
@@ -53,11 +55,24 @@ const SettingsScreen = (): React.JSX.Element => {
   useFocusEffect(
     useCallback((): void => {
       refreshStorage();
-    }, [refreshStorage]),
+      demo.refresh();
+    }, [refreshStorage, demo.refresh]),
   );
 
   const isGeneric = profile.ecus.length === 0 && profile.gears.length === 0;
   const canDeleteAll = !busy && !deleting && stats !== null && stats.trips > 0;
+
+  const handleLoadDemo = (): void => {
+    void demo.loadDemo().then((ok: boolean): void => {
+      if (ok) refreshStorage();
+    });
+  };
+
+  const handleClearDemo = (): void => {
+    void demo.clearDemo().then((ok: boolean): void => {
+      if (ok) refreshStorage();
+    });
+  };
 
   const handleSelectProfile = (profileId: string): void => {
     setProfilePickerOpen(false);
@@ -91,7 +106,9 @@ const SettingsScreen = (): React.JSX.Element => {
         text: M.settings.storage.deleteAllAction,
         style: 'destructive',
         onPress: (): void => {
-          void clearAll();
+          void clearAll().then((ok: boolean): void => {
+            if (ok) demo.refresh();
+          });
         },
       },
     ]);
@@ -220,6 +237,30 @@ const SettingsScreen = (): React.JSX.Element => {
           </View>
           {busy && <Text style={styles.busyHint}>{M.settings.storage.busyHint}</Text>}
           {storageError !== null && <Text style={text.error}>{storageError}</Text>}
+        </View>
+
+        <Text style={styles.sectionTitle}>{M.settings.sections.demo}</Text>
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={styles.rowMain}>
+              <Text style={text.body}>
+                {demo.hasDemo ? M.demo.settingsLoaded : M.demo.settingsDescription}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: demo.busy }}
+              disabled={demo.busy}
+              onPress={demo.hasDemo ? handleClearDemo : handleLoadDemo}
+              style={[styles.actionButton, demo.busy && styles.disabled]}
+            >
+              <Text style={demo.hasDemo ? styles.forgetText : styles.actionText}>
+                {demo.hasDemo ? M.demo.clearButton : M.demo.loadButton}
+              </Text>
+            </Pressable>
+          </View>
+          {busy && <Text style={styles.busyHint}>{M.demo.busyHint}</Text>}
+          {demo.error !== null && <Text style={text.error}>{demo.error}</Text>}
         </View>
 
         <Text style={styles.sectionTitle}>{M.settings.sections.about}</Text>

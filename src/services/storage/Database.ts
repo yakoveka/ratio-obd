@@ -62,6 +62,9 @@ export const MIGRATIONS: readonly string[] = [
   `
   CREATE INDEX readings_distance_since_clear ON readings (trip_id, ecu, value) WHERE name = 'distance_since_clear';
   `,
+  `
+  ALTER TABLE trips ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /**
@@ -118,6 +121,7 @@ export const endTrip = async (db: SqlDb, id: string, endedAt: string): Promise<v
 /** Approximate counts and used SQLite bytes for stored trips. */
 export interface TripStorageStats {
   trips: number;
+  demoTrips: number;
   readings: number;
   approxBytes: number;
 }
@@ -162,8 +166,8 @@ export const deleteAllTrips = async (db: SqlDb): Promise<number> => {
 
 /** Counts stored trips and readings and estimates active SQLite storage size in bytes. */
 export const getTripStorageStats = async (db: SqlDb): Promise<TripStorageStats> => {
-  const counts = await db.getFirstAsync<{ trips: number; readings: number }>(
-    'SELECT (SELECT count(*) FROM trips) AS trips, (SELECT count(*) FROM readings) AS readings',
+  const counts = await db.getFirstAsync<{ trips: number; demoTrips: number; readings: number }>(
+    'SELECT (SELECT count(*) FROM trips) AS trips, (SELECT count(*) FROM trips WHERE is_demo = 1) AS demoTrips, (SELECT count(*) FROM readings) AS readings',
   );
   const pageCount = (await db.getFirstAsync<{ page_count: number }>('PRAGMA page_count'))?.page_count ?? 0;
   const freelistCount =
@@ -171,6 +175,7 @@ export const getTripStorageStats = async (db: SqlDb): Promise<TripStorageStats> 
   const pageSize = (await db.getFirstAsync<{ page_size: number }>('PRAGMA page_size'))?.page_size ?? 0;
   return {
     trips: counts?.trips ?? 0,
+    demoTrips: counts?.demoTrips ?? 0,
     readings: counts?.readings ?? 0,
     approxBytes: Math.max(0, (pageCount - freelistCount) * pageSize),
   };

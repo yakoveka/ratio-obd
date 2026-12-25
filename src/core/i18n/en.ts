@@ -418,6 +418,7 @@ export const EN = {
       adapter: 'OBD-II adapter',
       display: 'Display',
       storage: 'Storage',
+      demo: 'Demo data',
       about: 'About',
     },
     vehicle: {
@@ -469,6 +470,20 @@ export const EN = {
       privacyLink: 'Privacy policy',
       linkFailed: 'Could not open link.',
     },
+  },
+
+  demo: {
+    tryButton: 'Try demo data',
+    loadButton: 'Load demo data',
+    clearButton: 'Clear demo data',
+    clearShort: 'Clear',
+    badge: 'Sample',
+    banner: 'Sample data — not from your car',
+    scanBanner: 'Sample scan — not from your car',
+    settingsDescription:
+      'Load synthetic sample trips and a scan report to explore Trips, Health, Trends, and Scan without an OBD-II adapter.',
+    settingsLoaded: 'Sample data is loaded. Clearing it does not affect your real trips.',
+    busyHint: 'Disconnect and wait for any scan to finish first.',
   },
 };
 
