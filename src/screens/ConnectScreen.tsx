@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useAdapter } from '../hooks/useAdapter';
 import { useLiveSession } from '../hooks/useLiveSession';
 import type { LiveSessionState } from '../hooks/liveSession';
 import { glossaryText } from '../core/obd/glossary';
 import { M } from '../i18n';
+import { AdapterPickerSheet } from '../components/AdapterPickerSheet';
 import { GlossarySheet } from '../components/GlossarySheet';
 import { Button, Screen, text } from '../components/ui';
+import type { SavedAdapter } from '../services/storage/Settings';
 import { COLORS, FONTS } from '../theme';
 
 interface StatusLine {
@@ -41,7 +44,10 @@ const formatValue = (value: number, unit: string): string =>
 
 const ConnectScreen = (): React.JSX.Element => {
   const s = useLiveSession();
+  const { adapter, select: selectAdapter } = useAdapter();
   const [glossary, setGlossary] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [connectAfterPick, setConnectAfterPick] = useState(false);
   const running = s.status === 'connecting' || s.status === 'live' || s.status === 'reconnecting';
   useEffect((): (() => void) | undefined => {
     if (!running) return undefined;
@@ -53,9 +59,38 @@ const ConnectScreen = (): React.JSX.Element => {
   const status = statusLine(s);
   const anyValues = s.ecus.some((ecu): boolean => ecu.values.length > 0);
 
+  const openPicker = (shouldConnect: boolean): void => {
+    setConnectAfterPick(shouldConnect);
+    setPickerOpen(true);
+  };
+
+  const handleSelectAdapter = (picked: SavedAdapter): void => {
+    setPickerOpen(false);
+    const shouldConnect = connectAfterPick;
+    setConnectAfterPick(false);
+    void selectAdapter(picked).then((): void => {
+      if (shouldConnect) void s.start();
+    });
+  };
+
   return (
     <Screen>
       <Text style={[text.title, { color: status.color }]}>{status.text}</Text>
+      <View style={styles.adapterRow}>
+        <Text style={[text.muted, styles.adapterName]} numberOfLines={1}>
+          {adapter === null ? M.connect.noAdapter : M.connect.adapter(adapter.name)}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          disabled={running}
+          onPress={(): void => openPicker(false)}
+          style={running ? styles.disabled : undefined}
+        >
+          <Text style={styles.changeAdapter}>
+            {adapter === null ? M.connect.chooseAdapter : M.connect.changeAdapter}
+          </Text>
+        </Pressable>
+      </View>
       {s.tripId !== null && <Text style={styles.recording}>{M.connect.recording}</Text>}
       {s.lastEvent !== null && (
         <Text style={text.muted}>
@@ -72,6 +107,7 @@ const ConnectScreen = (): React.JSX.Element => {
         title={running ? M.connect.disconnect : M.connect.connect}
         onPress={(): void => {
           if (running) s.stop();
+          else if (adapter === null) openPicker(true);
           else void s.start();
         }}
       />
@@ -95,11 +131,30 @@ const ConnectScreen = (): React.JSX.Element => {
         ))}
       </ScrollView>
       <GlossarySheet name={glossary} onClose={(): void => setGlossary(null)} />
+      <AdapterPickerSheet
+        visible={pickerOpen}
+        selectedId={adapter?.id ?? null}
+        onSelect={handleSelectAdapter}
+        onClose={(): void => {
+          setPickerOpen(false);
+          setConnectAfterPick(false);
+        }}
+      />
     </Screen>
   );
 };
 
 const styles = StyleSheet.create({
+  adapterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginTop: 6,
+  },
+  adapterName: { flex: 1 },
+  changeAdapter: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.electric },
+  disabled: { opacity: 0.4 },
   recording: { fontFamily: FONTS.medium, fontSize: 16, lineHeight: 23, color: COLORS.electric },
   list: { flex: 1, marginTop: 20 },
   section: { marginBottom: 24 },

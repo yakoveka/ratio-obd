@@ -80,8 +80,23 @@ export const EN = {
     rate: (perSecond: string, gapS: string): string => `${perSecond} rpm readings a second, longest gap ${gapS} s`,
     connect: 'Connect',
     disconnect: 'Disconnect',
+    adapter: (name: string): string => `Adapter: ${name}`,
+    noAdapter: 'No adapter selected',
+    changeAdapter: 'Change',
+    chooseAdapter: 'Choose adapter',
     supported: (count: number): string => `${count} supported values`,
     readAbove: 'Every value it supports is read from the ECU above',
+  },
+
+  adapterPicker: {
+    title: 'Choose OBD-II adapter',
+    scanning: 'Scanning for Bluetooth devices…',
+    scanDone: 'Scan finished.',
+    scanAgain: 'Scan again',
+    empty: 'No Bluetooth devices found. Check that the adapter is plugged in and ignition is on.',
+    obdBadge: 'OBD-II',
+    signal: (dbm: string): string => `${dbm} dBm`,
+    close: 'Close',
   },
 
   dashboard: {

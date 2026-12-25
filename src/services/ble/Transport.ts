@@ -1,5 +1,6 @@
 /**
- * BLE transport: find the dongle, pick its ELM data characteristics and run ELM327 commands over one connection.
+ * BLE transport: scan for OBD-II adapters, pick the ELM data characteristics and run ELM327 commands over one
+ * connection.
  *
  * Port of `ble.py` from `tools/obd-logger/src/obd_logger/ble.py`. Every write passes {@link validateCommand}; no other
  * code may write to the characteristic.
@@ -11,14 +12,18 @@ import { validateCommand } from '../../core/elm/whitelist';
 import { errorText, toFault, type Fault } from '../../core/obd/fault';
 import { LinkLost } from '../../core/obd/session';
 import type { ClosableLink } from '../../core/obd/session';
+import {
+  sortDiscovered,
+  toDiscoveredAdapter,
+  type DiscoveredAdapter,
+  type SavedAdapter,
+} from './adapters';
 
-/** The Vgate dongle's advertised name. */
-export const DONGLE_NAME = 'IOS-Vlink';
 /** The Vgate ELM data service seen on the real iCar Pro 2S. */
 export const ELM_SERVICE_UUID = 'e7810a71-73ae-499d-8c15-faa9aef0c3f2';
 /** How long one command waits for its `>` prompt before the link is declared lost. */
 export const REPLY_TIMEOUT_MS = 5000;
-/** How long a scan waits for the dongle. */
+/** How long a scan waits for the adapter. */
 export const SCAN_TIMEOUT_MS = 15000;
 /** How long to wait for the adapter to report `PoweredOn`. */
 export const POWER_TIMEOUT_MS = 10000;
@@ -185,64 +190,177 @@ export class BleLink implements ClosableLink {
   };
 }
 
-/** Resolves when the adapter reports `PoweredOn`; rejects with {@link LinkLost} after 10 s. */
-const waitPoweredOn = (manager: BleManagerLike): Promise<void> =>
+/** Resolves when the adapter reports `PoweredOn`; rejects with {@link LinkLost} on timeout or abort. */
+const waitPoweredOn = (manager: BleManagerLike, signal?: AbortSignal): Promise<void> =>
   new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => {
+    if (signal?.aborted === true) {
+      reject(new LinkLost({ code: 'closed' }));
+      return;
+    }
+    let settled = false;
+    const cleanup = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
       sub.remove();
+    };
+    const onAbort = (): void => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new LinkLost({ code: 'closed' }));
+    };
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       reject(new LinkLost({ code: 'bluetooth-off' }));
     }, POWER_TIMEOUT_MS);
     const sub = manager.onStateChange((state) => {
+      if (settled) return;
       if (state === State.PoweredOn) {
-        clearTimeout(timer);
-        sub.remove();
+        settled = true;
+        cleanup();
         resolve();
       }
     }, true);
+    signal?.addEventListener('abort', onAbort, { once: true });
   });
 
-/** Scans until a device whose name contains `namePart` shows up; rejects with {@link LinkLost} after 15 s. */
-const scanFor = (manager: BleManagerLike, namePart: string): Promise<Device> =>
+/** Scans until the saved adapter `adapter.id` advertises; rejects with {@link LinkLost} on timeout or abort. */
+const scanForAdapter = (
+  manager: BleManagerLike,
+  adapter: SavedAdapter,
+  signal?: AbortSignal,
+): Promise<Device> =>
   new Promise<Device>((resolve, reject) => {
-    const timer = setTimeout(() => {
+    if (signal?.aborted === true) {
+      reject(new LinkLost({ code: 'closed' }));
+      return;
+    }
+    let settled = false;
+    const finish = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
       manager.stopDeviceScan().catch(() => {});
-      reject(new LinkLost({ code: 'not-found', name: namePart, seconds: SCAN_TIMEOUT_MS / 1000 }));
+    };
+    const onAbort = (): void => {
+      if (settled) return;
+      settled = true;
+      finish();
+      reject(new LinkLost({ code: 'closed' }));
+    };
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      finish();
+      reject(new LinkLost({ code: 'not-found', name: adapter.name, seconds: SCAN_TIMEOUT_MS / 1000 }));
     }, SCAN_TIMEOUT_MS);
+    signal?.addEventListener('abort', onAbort, { once: true });
+
     manager
       .startDeviceScan(null, null, (error, device) => {
+        if (settled) return;
         if (error) {
-          clearTimeout(timer);
-          manager.stopDeviceScan().catch(() => {});
+          settled = true;
+          finish();
           reject(new LinkLost(error.message));
           return;
         }
-        const name = (device?.localName ?? device?.name ?? '').toLowerCase();
-        if (device && name.includes(namePart.toLowerCase())) {
-          clearTimeout(timer);
-          manager.stopDeviceScan().catch(() => {});
+        if (device && device.id === adapter.id) {
+          settled = true;
+          finish();
           resolve(device);
         }
       })
       .catch((e: unknown) => {
-        clearTimeout(timer);
+        if (settled) return;
+        settled = true;
+        finish();
         reject(new LinkLost(errorText(e)));
       });
   });
 
 /**
- * Finds the dongle by name, connects, discovers its GATT tree and opens a {@link BleLink} on the ELM pair.
+ * Scans for nearby BLE peripherals for the device picker, calling `onUpdate` with the deduplicated, ranked list as
+ * peripherals appear. Stops cleanly when `signal` aborts or `timeoutMs` elapses.
+ */
+export const scanAdapters = async (
+  manager: BleManagerLike,
+  onUpdate: (devices: DiscoveredAdapter[]) => void,
+  onError: (fault: Fault) => void,
+  signal: AbortSignal,
+  timeoutMs: number = SCAN_TIMEOUT_MS,
+): Promise<void> => {
+  try {
+    await waitPoweredOn(manager, signal);
+  } catch (e: unknown) {
+    if (!signal.aborted) onError(toFault(e));
+    return;
+  }
+
+  await new Promise<void>((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const found = new Map<string, DiscoveredAdapter>();
+    let settled = false;
+    const stop = (): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener('abort', stop);
+      manager.stopDeviceScan().catch(() => {});
+      resolve();
+    };
+    const timer = setTimeout(stop, timeoutMs);
+    signal.addEventListener('abort', stop, { once: true });
+
+    manager
+      .startDeviceScan(null, null, (error, device) => {
+        if (settled) return;
+        if (error) {
+          onError({ code: 'unknown', detail: error.message });
+          stop();
+          return;
+        }
+        if (!device) return;
+        const entry = toDiscoveredAdapter(device);
+        if (entry === null) return;
+        const prev = found.get(entry.id);
+        found.set(entry.id, {
+          ...entry,
+          rssi: entry.rssi ?? prev?.rssi ?? null,
+          likelyObd: entry.likelyObd || (prev?.likelyObd ?? false),
+        });
+        onUpdate(sortDiscovered([...found.values()]));
+      })
+      .catch((e: unknown) => {
+        if (settled) return;
+        onError(toFault(e));
+        stop();
+      });
+  });
+};
+
+/**
+ * Finds the saved adapter by ID, connects, discovers its GATT tree and opens a {@link BleLink} on the ELM pair.
  * Any failure to power on, find or connect is a {@link LinkLost}; a half-open connection is dropped so the retry can
- * take the dongle (it accepts one connection at a time).
+ * take the adapter (it accepts one connection at a time).
  */
 export const connectDongle = async (
   manager: BleManagerLike,
-  namePart: string = DONGLE_NAME,
+  adapter: SavedAdapter,
+  signal?: AbortSignal,
 ): Promise<BleLink> => {
-  await waitPoweredOn(manager);
-  const device = await scanFor(manager, namePart);
+  const aborted = (): boolean => signal?.aborted === true;
+  await waitPoweredOn(manager, signal);
+  const device = await scanForAdapter(manager, adapter, signal);
   try {
     await manager.connectToDevice(device.id);
+    if (aborted()) throw new LinkLost({ code: 'closed' });
     await manager.discoverAllServicesAndCharacteristicsForDevice(device.id);
+    if (aborted()) throw new LinkLost({ code: 'closed' });
     const services = await manager.servicesForDevice(device.id);
     const gatt: GattService[] = [];
     for (const service of services) {
@@ -262,9 +380,11 @@ export const connectDongle = async (
       });
     }
     const { write, notify } = pickCharacteristics(gatt);
+    if (aborted()) throw new LinkLost({ code: 'closed' });
     return new BleLink(manager, device.id, write, notify);
   } catch (e: unknown) {
     await manager.cancelDeviceConnection(device.id).catch(() => {});
+    if (aborted()) throw new LinkLost({ code: 'closed' });
     throw new LinkLost({ code: 'connect-failed', cause: toFault(e) });
   }
 };

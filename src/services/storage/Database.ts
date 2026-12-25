@@ -53,6 +53,12 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE trips ADD COLUMN print TEXT;
   `,
+  `
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  `,
 ];
 
 /**

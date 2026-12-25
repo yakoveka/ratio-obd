@@ -9,7 +9,8 @@ import { LinkLost } from './session';
 
 const MESSAGES: readonly (readonly [Fault, string])[] = [
   [{ code: 'bluetooth-off' }, 'Bluetooth not powered on'],
-  [{ code: 'not-found', name: 'IOS-Vlink', seconds: 15 }, 'no BLE device with "IOS-Vlink" in its name found in 15 s'],
+  [{ code: 'no-adapter' }, 'no OBD-II adapter selected'],
+  [{ code: 'not-found', name: 'Veepeak', seconds: 15 }, 'BLE adapter "Veepeak" not found in 15 s'],
   [{ code: 'no-characteristics' }, 'no writable+notifiable characteristic pair found'],
   [
     { code: 'connect-failed', cause: { code: 'no-characteristics' } },

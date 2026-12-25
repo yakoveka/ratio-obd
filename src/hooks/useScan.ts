@@ -4,11 +4,10 @@ import type { StoreApi } from 'zustand/vanilla';
 import type { ScanResult } from '../core/obd/scan';
 import { GP5 } from '../core/vehicles/gp5';
 import { M } from '../i18n';
-import { connectDongle } from '../services/ble/Transport';
 import { shareScan } from '../services/scan/shareScan';
 import { createScanStore } from './scan';
 import type { ScanState } from './scan';
-import { getBleManager } from './useLiveSession';
+import { connectSavedAdapter } from './useLiveSession';
 
 /** The Scan tab's state: the scan store plus the share action and its last failure. */
 export interface ScanView extends ScanState {
@@ -19,7 +18,7 @@ export interface ScanView extends ScanState {
 let store: StoreApi<ScanState> | null = null;
 
 const getStore = (): StoreApi<ScanState> => {
-  if (store === null) store = createScanStore(() => connectDongle(getBleManager()), GP5);
+  if (store === null) store = createScanStore(() => connectSavedAdapter(), GP5);
   return store;
 };
 

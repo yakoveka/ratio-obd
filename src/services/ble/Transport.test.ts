@@ -1,15 +1,25 @@
 import type { BleManagerLike, BleLink, GattCharacteristic, GattService } from './Transport';
 import {
-  DONGLE_NAME,
   ELM_SERVICE_UUID,
   SCAN_TIMEOUT_MS,
   connectDongle,
   pickCharacteristics,
+  scanAdapters,
 } from './Transport';
+import {
+  isLikelyObdAdapter,
+  sortDiscovered,
+  toDiscoveredAdapter,
+  type DiscoveredAdapter,
+  type SavedAdapter,
+  type ScannedDeviceLike,
+} from './adapters';
+import type { Fault } from '../../core/obd/fault';
 import { LinkLost } from '../../core/obd/session';
 import { ReadOnlyViolation } from '../../core/elm/whitelist';
 
 const ELM_CHAR = 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f';
+const TEST_ADAPTER: SavedAdapter = { id: 'dev1', name: 'Veepeak' };
 
 const char = (
   uuid: string,
@@ -29,7 +39,7 @@ const service = (
   characteristics: characteristics.map((c: GattCharacteristic): GattCharacteristic => ({ ...c, serviceUUID: uuid })),
 });
 
-// GATT layout from a Vgate iCar Pro 2S BLE dongle, 16-bit UUIDs expanded.
+// GATT layout from a BLE ELM327 dongle, 16-bit UUIDs expanded.
 const ICAR: GattService[] = [
   service('0000180a-0000-1000-8000-00805f9b34fb', char('00002a25-0000-1000-8000-00805f9b34fb')),
   service(
@@ -94,17 +104,22 @@ class FakeManager {
   connectError: Error | null = null;
   /** When set, the next write rejects with it. */
   writeError: Error | null = null;
-  /** When false, the scan never reports a device. */
-  findsDevice = true;
+  /** Devices emitted by `startDeviceScan` when non-empty. */
+  scannedDevices: ScannedDeviceLike[] = [{ id: TEST_ADAPTER.id, name: null, localName: TEST_ADAPTER.name, rssi: -55 }];
+  /** Power state reported by `onStateChange`. */
+  powerState = 'PoweredOn';
   monitor: MonitorListener | null = null;
   disconnected: DisconnectListener | null = null;
 
   onStateChange = (listener: (state: string) => void): { remove: () => void } => {
-    // Like the real manager with `emitCurrentState`: emit after the caller has the subscription back.
     Promise.resolve()
-      .then(() => listener('PoweredOn'))
+      .then(() => listener(this.powerState))
       .catch(() => {});
-    return { remove: (): void => {} };
+    return {
+      remove: (): void => {
+        this.removed.push('state');
+      },
+    };
   };
 
   startDeviceScan = (
@@ -112,7 +127,7 @@ class FakeManager {
     _options: null,
     listener: (error: { message: string } | null, device: unknown) => void,
   ): Promise<void> => {
-    if (this.findsDevice) listener(null, { id: 'dev1', name: null, localName: DONGLE_NAME });
+    for (const dev of this.scannedDevices) listener(null, dev);
     return Promise.resolve();
   };
 
@@ -203,9 +218,40 @@ class FakeManager {
 
 const connect = async (): Promise<{ fake: FakeManager; link: BleLink }> => {
   const fake = new FakeManager();
-  const link = await connectDongle(fake as unknown as BleManagerLike);
+  const link = await connectDongle(fake as unknown as BleManagerLike, TEST_ADAPTER);
   return { fake, link };
 };
+
+describe('adapter classification and sorting', () => {
+  it('recognizes known ELM327 adapter names and service UUIDs', () => {
+    expect(isLikelyObdAdapter('Veepeak OBDCheck BLE')).toBe(true);
+    expect(isLikelyObdAdapter('vLinker MC+')).toBe(true);
+    expect(isLikelyObdAdapter('OBDLink CX')).toBe(true);
+    expect(isLikelyObdAdapter('Vgate iCar Pro')).toBe(true);
+    expect(isLikelyObdAdapter('Kitchen Speaker')).toBe(false);
+    expect(isLikelyObdAdapter('', [ELM_SERVICE_UUID])).toBe(true);
+  });
+
+  it('filters unnamed non-OBD peripherals and labels unnamed OBD peripherals', () => {
+    expect(toDiscoveredAdapter({ id: 'beacon-1', name: null, localName: null })).toBeNull();
+    expect(toDiscoveredAdapter({ id: 'obd-12345678', name: null, serviceUUIDs: [ELM_SERVICE_UUID] })).toEqual({
+      id: 'obd-12345678',
+      name: 'OBD-II (obd-1234)',
+      rssi: null,
+      likelyObd: true,
+    });
+  });
+
+  it('sorts likely OBD adapters first, then strongest RSSI, then name', () => {
+    const sorted = sortDiscovered([
+      { id: '1', name: 'Speaker', rssi: -40, likelyObd: false },
+      { id: '2', name: 'Veepeak', rssi: -70, likelyObd: true },
+      { id: '3', name: 'OBDLink CX', rssi: -55, likelyObd: true },
+      { id: '4', name: 'Headphones', rssi: -60, likelyObd: false },
+    ]);
+    expect(sorted.map((d: DiscoveredAdapter): string => d.id)).toEqual(['3', '2', '1', '4']);
+  });
+});
 
 describe('pickCharacteristics', () => {
   it('prefers the ELM service', () => {
@@ -306,9 +352,47 @@ describe('BleLink', () => {
   it('close removes the subscriptions and disconnects', async () => {
     const { fake, link } = await connect();
     await link.close();
-    expect(fake.removed).toEqual(['monitor', 'disconnected']);
+    expect(fake.removed).toEqual(['state', 'monitor', 'disconnected']);
     expect(fake.cancelled).toEqual(['dev1']);
     await expect(link.send('ATZ')).rejects.toBeInstanceOf(LinkLost);
+  });
+});
+
+describe('scanAdapters', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('discovers, deduplicates, filters unnamed beacons and sorts known OBD adapters first', async () => {
+    jest.useFakeTimers();
+    const fake = new FakeManager();
+    fake.scannedDevices = [
+      { id: 'beacon', name: null, localName: null, rssi: -30 },
+      { id: 'spk', name: 'Speaker', rssi: -45 },
+      { id: 'obd', name: 'Veepeak', rssi: -70 },
+      { id: 'obd', name: 'Veepeak', rssi: -58 },
+    ];
+    const updates: DiscoveredAdapter[][] = [];
+    const errors: Fault[] = [];
+    const controller = new AbortController();
+
+    const promise = scanAdapters(
+      fake as unknown as BleManagerLike,
+      (list) => updates.push(list),
+      (err) => errors.push(err),
+      controller.signal,
+      5000,
+    );
+    await jest.advanceTimersByTimeAsync(0);
+    controller.abort();
+    await promise;
+
+    expect(errors).toEqual([]);
+    expect(fake.stopDeviceScan).toHaveBeenCalled();
+    expect(updates[updates.length - 1]).toEqual([
+      { id: 'obd', name: 'Veepeak', rssi: -58, likelyObd: true },
+      { id: 'spk', name: 'Speaker', rssi: -45, likelyObd: false },
+    ]);
   });
 });
 
@@ -317,11 +401,22 @@ describe('connectDongle', () => {
     jest.useRealTimers();
   });
 
+  it('connects only to the saved adapter ID', async () => {
+    const fake = new FakeManager();
+    fake.scannedDevices = [
+      { id: 'other', name: 'Veepeak', rssi: -40 },
+      { id: TEST_ADAPTER.id, name: TEST_ADAPTER.name, rssi: -60 },
+    ];
+    const link = await connectDongle(fake as unknown as BleManagerLike, TEST_ADAPTER);
+    await link.close();
+    expect(fake.cancelled).toEqual([TEST_ADAPTER.id]);
+  });
+
   it('connect failure is LinkLost and cancels the half-open connection', async () => {
     const fake = new FakeManager();
     fake.connectError = new Error('nope');
-    await expect(connectDongle(fake as unknown as BleManagerLike)).rejects.toThrow(/^connect failed/);
-    expect(fake.cancelled).toEqual(['dev1']);
+    await expect(connectDongle(fake as unknown as BleManagerLike, TEST_ADAPTER)).rejects.toThrow(/^connect failed/);
+    expect(fake.cancelled).toEqual([TEST_ADAPTER.id]);
   });
 
   it('a device without a notify characteristic is LinkLost and cancels', async () => {
@@ -337,19 +432,31 @@ describe('connectDongle', () => {
         }),
       ),
     ];
-    await expect(connectDongle(fake as unknown as BleManagerLike)).rejects.toThrow(/^connect failed/);
-    expect(fake.cancelled).toEqual(['dev1']);
+    await expect(connectDongle(fake as unknown as BleManagerLike, TEST_ADAPTER)).rejects.toThrow(/^connect failed/);
+    expect(fake.cancelled).toEqual([TEST_ADAPTER.id]);
   });
 
   it('scan timeout is LinkLost', async () => {
     jest.useFakeTimers();
     const fake = new FakeManager();
-    fake.findsDevice = false;
-    const promise = connectDongle(fake as unknown as BleManagerLike);
-    const expectation = expect(promise).rejects.toThrow(
-      'no BLE device with "IOS-Vlink" in its name found in 15 s',
-    );
+    fake.scannedDevices = [];
+    const promise = connectDongle(fake as unknown as BleManagerLike, TEST_ADAPTER);
+    const expectation = expect(promise).rejects.toThrow('BLE adapter "Veepeak" not found in 15 s');
     await jest.advanceTimersByTimeAsync(SCAN_TIMEOUT_MS);
+    await expectation;
+    expect(fake.stopDeviceScan).toHaveBeenCalled();
+  });
+
+  it('aborting during a BLE scan cancels immediately without waiting for timeout', async () => {
+    jest.useFakeTimers();
+    const fake = new FakeManager();
+    fake.scannedDevices = [];
+    const controller = new AbortController();
+
+    const promise = connectDongle(fake as unknown as BleManagerLike, TEST_ADAPTER, controller.signal);
+    const expectation = expect(promise).rejects.toThrow('closed');
+    await jest.advanceTimersByTimeAsync(100);
+    controller.abort();
     await expectation;
     expect(fake.stopDeviceScan).toHaveBeenCalled();
   });

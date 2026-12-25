@@ -171,7 +171,7 @@ const pause = (ms: number, signal: AbortSignal | undefined): Promise<void> =>
  * PID set, the trip) lives in the caller's closure. Other errors close the link and propagate.
  */
 export const runWithReconnect = async (
-  connect: () => Promise<ClosableLink>,
+  connect: (signal?: AbortSignal) => Promise<ClosableLink>,
   session: (link: Link) => Promise<void>,
   { retryMs = 3000, signal, onLinkLost }: ReconnectOptions = {},
 ): Promise<void> => {
@@ -181,12 +181,13 @@ export const runWithReconnect = async (
   while (!aborted()) {
     let link: ClosableLink | null = null;
     try {
-      link = await connect();
+      link = await connect(signal);
       if (aborted()) return;
       connectedOnce = true;
       await session(link);
       return;
     } catch (e: unknown) {
+      if (aborted()) return;
       if (!(e instanceof LinkLost) || !connectedOnce) throw e;
       onLinkLost?.(e);
     } finally {

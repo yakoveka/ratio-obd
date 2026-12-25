@@ -1,23 +1,35 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import type { ScanLine, ScanSection } from '../core/report/scanReport';
 import { scanSections } from '../core/report/scanReport';
 import { GP5 } from '../core/vehicles/gp5';
+import { useAdapter } from '../hooks/useAdapter';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { useScan } from '../hooks/useScan';
+import { AdapterPickerSheet } from '../components/AdapterPickerSheet';
 import { Button, Screen, text } from '../components/ui';
 import { M } from '../i18n';
+import type { SavedAdapter } from '../services/storage/Settings';
 import { COLORS, FONTS } from '../theme';
 
 const ScanScreen = (): React.JSX.Element => {
   const scan = useScan();
   const live = useLiveSession();
+  const { adapter, select: selectAdapter } = useAdapter();
+  const [pickerOpen, setPickerOpen] = useState(false);
   const liveBusy = live.status === 'connecting' || live.status === 'live' || live.status === 'reconnecting';
   const scanning = scan.status === 'scanning';
   const sections = useMemo((): ScanSection[] => (scan.result === null ? [] : scanSections(scan.result, GP5, M)), [
     scan.result,
   ]);
   const readAt = sections[0]?.lines[0]?.value ?? '';
+
+  const handleSelectAdapter = (picked: SavedAdapter): void => {
+    setPickerOpen(false);
+    void selectAdapter(picked).then((): void => {
+      void scan.run();
+    });
+  };
 
   return (
     <Screen>
@@ -28,7 +40,8 @@ const ScanScreen = (): React.JSX.Element => {
           title={scanning ? M.scanScreen.scanning : M.scanScreen.run}
           disabled={scanning || liveBusy}
           onPress={(): void => {
-            void scan.run();
+            if (adapter === null) setPickerOpen(true);
+            else void scan.run();
           }}
         />
         {liveBusy && <Text style={styles.hint}>{M.scanScreen.busy}</Text>}
@@ -58,6 +71,12 @@ const ScanScreen = (): React.JSX.Element => {
           </>
         )}
       </ScrollView>
+      <AdapterPickerSheet
+        visible={pickerOpen}
+        selectedId={adapter?.id ?? null}
+        onSelect={handleSelectAdapter}
+        onClose={(): void => setPickerOpen(false)}
+      />
     </Screen>
   );
 };

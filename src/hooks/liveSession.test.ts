@@ -239,6 +239,31 @@ describe('createLiveSession', () => {
     store.getState().stop();
     await Promise.all([run, again]);
   });
+
+  it('cancels an active BLE scan immediately when stop is called', async () => {
+    let aborted = false;
+    const connect = async (signal?: AbortSignal): Promise<ClosableLink> =>
+      new Promise<ClosableLink>((_resolve, reject) => {
+        signal?.addEventListener(
+          'abort',
+          () => {
+            aborted = true;
+            reject(new LinkLost({ code: 'closed' }));
+          },
+          { once: true },
+        );
+      });
+    const store = createLiveSession(connect, GP5, { retryMs: 0, now: countingClock() });
+
+    const run = store.getState().start();
+    await waitFor(() => store.getState().status === 'connecting');
+    store.getState().stop();
+    await run;
+
+    expect(aborted).toBe(true);
+    expect(store.getState().status).toBe('stopped');
+    expect(store.getState().lastEvent).toBeNull();
+  });
 });
 
 describe('trip recording', () => {

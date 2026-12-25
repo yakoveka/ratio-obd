@@ -445,4 +445,16 @@ describe('runWithReconnect', () => {
     expect(sessions).toBe(0);
     expect(link.closed).toBe(true);
   });
+
+  it('an abort that rejects connect ends the loop cleanly without throwing', async () => {
+    const controller = new AbortController();
+    const connect = async (signal?: AbortSignal): Promise<ClosableLink> =>
+      new Promise<ClosableLink>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(new LinkLost({ code: 'closed' })), { once: true });
+      });
+
+    const promise = runWithReconnect(connect, pollRpm([], 1), { signal: controller.signal });
+    controller.abort();
+    await expect(promise).resolves.toBeUndefined();
+  });
 });

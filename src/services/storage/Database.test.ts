@@ -67,7 +67,7 @@ describe('migrate', () => {
   it('creates the schema and stamps the version', async () => {
     const db = openNodeDb();
     await migrate(db);
-    expect(await tables(db)).toEqual(['raw_log', 'readings', 'trips']);
+    expect(await tables(db)).toEqual(['raw_log', 'readings', 'settings', 'trips']);
     expect(await userVersion(db)).toBe(MIGRATIONS.length);
   });
 
@@ -83,7 +83,7 @@ describe('migrate', () => {
     await migrate(db);
     await migrate(db, [...MIGRATIONS, 'CREATE TABLE extra (x INTEGER);']);
     expect(await userVersion(db)).toBe(MIGRATIONS.length + 1);
-    expect(await tables(db)).toEqual(['extra', 'raw_log', 'readings', 'trips']);
+    expect(await tables(db)).toEqual(['extra', 'raw_log', 'readings', 'settings', 'trips']);
   });
 
   it('leaves the version and the schema alone when a migration fails', async () => {

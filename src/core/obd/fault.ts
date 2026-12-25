@@ -7,6 +7,7 @@
 /** One failure. `unknown` keeps the text of an error the app has no code for; `detail` is never translated. */
 export type Fault =
   | { code: 'bluetooth-off' }
+  | { code: 'no-adapter' }
   | { code: 'not-found'; name: string; seconds: number }
   | { code: 'no-characteristics' }
   | { code: 'connect-failed'; cause: Fault }
@@ -25,8 +26,10 @@ export const faultMessage = (fault: Fault): string => {
   switch (fault.code) {
     case 'bluetooth-off':
       return 'Bluetooth not powered on';
+    case 'no-adapter':
+      return 'no OBD-II adapter selected';
     case 'not-found':
-      return `no BLE device with "${fault.name}" in its name found in ${fault.seconds} s`;
+      return `BLE adapter "${fault.name}" not found in ${fault.seconds} s`;
     case 'no-characteristics':
       return 'no writable+notifiable characteristic pair found';
     case 'connect-failed':

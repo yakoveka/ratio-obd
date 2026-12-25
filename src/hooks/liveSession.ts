@@ -88,7 +88,7 @@ const RATE_WINDOW_S = 10;
  * One store per app; {@link LiveSessionState.start} is the only way in.
  */
 export const createLiveSession = (
-  connect: () => Promise<ClosableLink>,
+  connect: (signal?: AbortSignal) => Promise<ClosableLink>,
   profile: VehicleProfile,
   {
     retryMs = 3000,
@@ -267,9 +267,9 @@ export const createLiveSession = (
 
       try {
         await runWithReconnect(
-          async (): Promise<ClosableLink> => {
+          async (connectSignal?: AbortSignal): Promise<ClosableLink> => {
             set({ status: connectedBefore ? 'reconnecting' : 'connecting' });
-            const link = await connect();
+            const link = await connect(connectSignal);
             connectedBefore = true;
             return link;
           },

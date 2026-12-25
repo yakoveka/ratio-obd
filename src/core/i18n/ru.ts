@@ -53,8 +53,10 @@ const fault = (f: Fault): string => {
   switch (f.code) {
     case 'bluetooth-off':
       return 'Bluetooth выключен';
+    case 'no-adapter':
+      return 'адаптер OBD-II не выбран';
     case 'not-found':
-      return `устройство Bluetooth с «${f.name}» в имени не найдено за ${f.seconds} с`;
+      return `адаптер Bluetooth «${f.name}» не найден за ${f.seconds} с`;
     case 'no-characteristics':
       return 'у устройства нет подходящего канала для записи и уведомлений';
     case 'connect-failed':
@@ -144,8 +146,23 @@ export const RU: Messages = {
       `${perSecond} показания оборотов в секунду, самый долгий перерыв ${gapS} с`,
     connect: 'Подключить',
     disconnect: 'Отключить',
+    adapter: (name: string): string => `Адаптер: ${name}`,
+    noAdapter: 'Адаптер не выбран',
+    changeAdapter: 'Сменить',
+    chooseAdapter: 'Выбрать адаптер',
     supported,
     readAbove: 'Все его значения читаются из ЭБУ выше',
+  },
+
+  adapterPicker: {
+    title: 'Выбор адаптера OBD-II',
+    scanning: 'Поиск устройств Bluetooth…',
+    scanDone: 'Поиск завершён.',
+    scanAgain: 'Искать снова',
+    empty: 'Устройства Bluetooth не найдены. Проверьте, что адаптер вставлен и зажигание включено.',
+    obdBadge: 'Адаптер OBD-II',
+    signal: (dbm: string): string => `${dbm} дБм`,
+    close: 'Закрыть',
   },
 
   dashboard: {
