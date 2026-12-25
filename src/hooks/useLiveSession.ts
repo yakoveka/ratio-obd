@@ -10,6 +10,7 @@ import { closeOpenTrips } from '../services/trip/TripManager';
 import { createAdapterStore, type AdapterState } from './adapter';
 import { createLiveSession } from './liveSession';
 import type { LiveSessionState, LiveStatus } from './liveSession';
+import { createUnitSystemStore, type UnitSystemState } from './unitSystem';
 import { createVehicleProfileStore, type VehicleProfileState } from './vehicleProfile';
 
 /**
@@ -25,6 +26,8 @@ let bleManager: BleManager | null = null;
 let adapterStore: StoreApi<AdapterState> | null = null;
 
 let vehicleProfileStore: StoreApi<VehicleProfileState> | null = null;
+
+let unitSystemStore: StoreApi<UnitSystemState> | null = null;
 
 /** Whether a live session status means the link is active or being established. */
 export const isLiveStatusBusy = (status: LiveStatus): boolean =>
@@ -62,6 +65,12 @@ export const getVehicleProfileStore = (): StoreApi<VehicleProfileState> => {
     });
   }
   return vehicleProfileStore;
+};
+
+/** The app's preferred display unit system store. */
+export const getUnitSystemStore = (): StoreApi<UnitSystemState> => {
+  if (unitSystemStore === null) unitSystemStore = createUnitSystemStore(getTripDb);
+  return unitSystemStore;
 };
 
 /** Connects to the currently saved BLE adapter, throwing `LinkLost` if none is selected. */

@@ -146,19 +146,18 @@ export const EN = {
     title: 'Trips',
     recording: 'Recording…',
     minutes: (count: number): string => `${count} min`,
-    distance: (km: string): string => `${km} km`,
     subtitle: (duration: string, enginePct: number): string => `${duration}, engine on ${enginePct}%`,
     readings: (count: number): string => `${count} readings`,
     noReadings: 'No readings',
     noSummary: 'No summary yet',
     electric: (pct: number): string => `Electric ${pct}% of the time moving`,
     engineTransitions: (count: number): string => `${count} engine starts and stops`,
-    neverWarm: 'Coolant never reached 60 °C',
-    warmup: (targetC: number, engineMin: string, clockMin: string): string =>
-      `${targetC} °C after ${engineMin} engine min (${clockMin} total)`,
+    neverWarm: (threshold: string): string => `Coolant never reached ${threshold}`,
+    warmup: (target: string, engineMin: string, clockMin: string): string =>
+      `${target} after ${engineMin} engine min (${clockMin} total)`,
     noGearPeaks: 'Gear peaks: none',
     gearPeaks: (peaks: readonly string[]): string => `Gear peaks: ${peaks.join(', ')} rpm per km/h`,
-    distanceCounter: (km: string): string => `Distance counter (PID 31): ${km} km`,
+    distanceCounter: (distance: string): string => `Distance counter (PID 31): ${distance}`,
     loadingReplay: 'Loading the replay…',
     tooShort: 'Too few readings to replay',
     share: 'Share trip',
@@ -169,7 +168,7 @@ export const EN = {
   replay: {
     hint: 'Play the trip, or drag along the charts to look at one moment.',
     nothingRead: 'nothing was read here',
-    coolant: (celsius: number): string => `coolant ${celsius} °C`,
+    coolant: (temp: string): string => `coolant ${temp}`,
     voltage: (volts: string): string => `12V ${volts} V`,
     play: 'Play',
     pause: 'Pause',
@@ -216,13 +215,13 @@ export const EN = {
       note: 'Lowest to highest cylinder. Read at the start of each trip, so it counts the drive before it.',
     },
     warmup: {
-      title: (targetC: number): string => `Warm-up to ${targetC} °C`,
+      title: (target: string): string => `Warm-up to ${target}`,
       notCold: 'Not a cold start',
-      never: (targetC: number, startC: string): string => `Never reached ${targetC} °C, from ${startC} °C`,
-      took: (minutes: string, startC: string): string => `${minutes} min of engine running, from ${startC} °C`,
-      note: (coldC: number, targetC: number): string =>
-        `Engine-running minutes, for starts at ${coldC} °C or colder. A ring means the trip ended before ${targetC} °C.`,
-      baseline: (minutes: string, startC: number): string => `${minutes} min from ${startC} °C`,
+      never: (target: string, start: string): string => `Never reached ${target}, from ${start}`,
+      took: (minutes: string, start: string): string => `${minutes} min of engine running, from ${start}`,
+      note: (cold: string, target: string): string =>
+        `Engine-running minutes, for starts at ${cold} or colder. A ring means the trip ended before ${target}.`,
+      baseline: (minutes: string, start: string): string => `${minutes} min from ${start}`,
     },
   },
 
@@ -263,20 +262,22 @@ export const EN = {
       label: 'Warm-up time',
       noBaseline: 'No warm-up baseline for this car',
       notRead: COOLANT_NOT_READ,
-      startedWarm: (startC: string): string => `Started warm (${startC} °C); needs a start below 25 °C`,
-      reached: (targetC: number, minutes: string, usualMinutes: string, usualStartC: number): string =>
-        `${targetC} °C after ${minutes} min of engine running (this car: ${usualMinutes} min from ${usualStartC} °C)`,
-      never: (targetC: number, minutes: string): string => `Never reached ${targetC} °C in ${minutes} min of engine running`,
-      tooShort: (targetC: number): string => `Trip too short to reach ${targetC} °C`,
+      startedWarm: (start: string, coldLimit: string): string =>
+        `Started warm (${start}); needs a start below ${coldLimit}`,
+      reached: (target: string, minutes: string, usualMinutes: string, usualStart: string): string =>
+        `${target} after ${minutes} min of engine running (this car: ${usualMinutes} min from ${usualStart})`,
+      never: (target: string, minutes: string): string => `Never reached ${target} in ${minutes} min of engine running`,
+      tooShort: (target: string): string => `Trip too short to reach ${target}`,
     },
     coolant: {
       label: 'Warm coolant temperature',
       noRange: 'No coolant range for this car',
       notRead: COOLANT_NOT_READ,
-      neverWarm: (peakC: string): string => `The engine never got warm (peak ${peakC} °C)`,
-      above: (peakC: number, maxC: number): string =>
-        `Peak ${peakC} °C, above the ${maxC} °C this car has shown so far`,
-      ok: (peakC: number, minC: number, maxC: number): string => `Peak ${peakC} °C (this car runs ${minC}–${maxC} °C warm)`,
+      neverWarm: (peak: string): string => `The engine never got warm (peak ${peak})`,
+      above: (peak: string, max: string): string =>
+        `Peak ${peak}, above the ${max} this car has shown so far`,
+      ok: (peak: string, min: string, max: string, unit: string): string =>
+        `Peak ${peak} (this car runs ${min}–${max} ${unit} warm)`,
     },
     voltage: {
       label: '12V behaviour',
@@ -302,11 +303,11 @@ export const EN = {
     distance: {
       label: 'Distance since codes cleared',
       notRead: 'Distance since codes cleared was not read',
-      value: (ecu: string, km: number): string => `${ecu} ${km} km`,
+      value: (ecu: string, distance: string): string => `${ecu} ${distance}`,
       noBaseline: (values: string): string => `${values}; no recorded count for this car to compare`,
-      lower: (values: string, recorded: string): string =>
-        `${values}; lower than recorded (${recorded} km): codes were cleared or the computer updated since`,
-      ok: (values: string, recorded: string): string => `${values} (recorded: ${recorded} km)`,
+      lower: (values: string, recorded: string, unit: string): string =>
+        `${values}; lower than recorded (${recorded} ${unit}): codes were cleared or the computer updated since`,
+      ok: (values: string, recorded: string, unit: string): string => `${values} (recorded: ${recorded} ${unit})`,
       notPolled: (ecus: readonly string[]): string =>
         `. ${ecus.join(', ')} ${ecus.length === 1 ? 'is' : 'are'} not polled on trips; the Scan tab reads every ECU`,
     },
@@ -357,7 +358,6 @@ export const EN = {
     distance: {
       title: 'Distance since codes cleared',
       note: 'Each control unit keeps its own counter. A low number means codes were cleared or the unit was reflashed recently.',
-      km: (km: number): string => `${km} km`,
       missing: 'Not reported',
     },
     values: {
@@ -388,7 +388,48 @@ export const EN = {
 
   settings: {
     title: 'Settings',
-    placeholder: 'Server URL and polling configuration will appear here',
+    sections: {
+      vehicle: 'Vehicle',
+      adapter: 'OBD-II adapter',
+      display: 'Display',
+      about: 'About',
+    },
+    vehicle: {
+      change: 'Change',
+      busyHint: 'Disconnect and wait for any scan to finish before switching.',
+    },
+    adapter: {
+      none: 'No adapter selected',
+      choose: 'Choose adapter',
+      change: 'Change',
+      forget: 'Forget',
+      busyHint: 'Disconnect and wait for any scan to finish to change adapter.',
+    },
+    units: {
+      label: 'Units',
+      metric: 'Metric',
+      metricDetail: 'km/h, km, °C',
+      imperial: 'Imperial',
+      imperialDetail: 'mph, mi, °F',
+      note: 'Recorded trips and CSV exports always stay in metric (SI) units.',
+    },
+    language: {
+      label: 'Language',
+      current: 'English',
+      openSystem: 'System settings',
+      note: 'Ratio OBD follows the app language set in your device settings.',
+    },
+    about: {
+      version: (version: string): string => `Ratio OBD v${version}`,
+      readOnlyTitle: 'Read-only by design',
+      readOnlyBody:
+        'Every command passes a strict read-only whitelist. Ratio OBD never writes to the car, clears fault codes, or changes control-unit settings.',
+      privacyTitle: 'Offline and private',
+      privacyBody:
+        'All trips and diagnostics stay in local storage on your phone. No accounts, analytics, or network requests.',
+      privacyLink: 'Privacy policy',
+      linkFailed: 'Could not open link.',
+    },
   },
 };
 

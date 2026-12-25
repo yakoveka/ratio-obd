@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { useLiveSession } from '../hooks/useLiveSession';
+import { useUnitSystem } from '../hooks/useUnitSystem';
 import { useVehicleProfile } from '../hooks/useVehicleProfile';
 import { selectDashboard, type DashboardView } from '../hooks/dashboard';
 import type { LiveStatus } from '../hooks/liveSession';
 import { LIVE_SCALE, type FanPoint } from '../core/analysis/gearFan';
+import { convertSpeed, convertTemp, speedUnit, tempUnit } from '../core/i18n/units';
 import { GearFan } from '../components/GearFan';
 import { gearText } from '../components/gearText';
 import { GlossarySheet } from '../components/GlossarySheet';
@@ -53,6 +55,7 @@ const Reading = ({ label, value, unit, stale, onPress }: ReadingProps): React.JS
 const DashboardScreen = (): React.JSX.Element => {
   const s = useLiveSession();
   const { profile } = useVehicleProfile();
+  const { units } = useUnitSystem();
   const [glossary, setGlossary] = useState<string | null>(null);
   const [plot, setPlot] = useState({ width: 0, height: 0 });
   const [trail, setTrail] = useState<FanPoint[]>([]);
@@ -96,9 +99,9 @@ const DashboardScreen = (): React.JSX.Element => {
       <View style={styles.now}>
         <Pressable style={styles.speedColumn} onPress={(): void => setGlossary('speed')}>
           <Text style={[styles.speed, stale && styles.dim]} numberOfLines={1} adjustsFontSizeToFit>
-            {speed === null ? '—' : Math.round(speed)}
+            {speed === null ? '—' : Math.round(convertSpeed(speed, units))}
           </Text>
-          <Text style={text.muted}>{M.unit('km/h')}</Text>
+          <Text style={text.muted}>{M.unit(speedUnit(units))}</Text>
         </Pressable>
         <View style={styles.gearColumn}>
           <Pressable onPress={(): void => setGlossary('gear')}>
@@ -120,8 +123,8 @@ const DashboardScreen = (): React.JSX.Element => {
       <View style={styles.readings}>
         <Reading
           label={M.dashboard.coolant}
-          value={view.coolant === null ? null : `${Math.round(view.coolant)}`}
-          unit="°C"
+          value={view.coolant === null ? null : `${Math.round(convertTemp(view.coolant, units))}`}
+          unit={tempUnit(units)}
           stale={stale}
           onPress={(): void => setGlossary('coolant_temp')}
         />

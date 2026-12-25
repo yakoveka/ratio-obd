@@ -252,4 +252,16 @@ describe('scanHtml', () => {
     expect(plantedHtml).not.toContain('<b>');
     expect(plantedHtml).toContain('&#60;b&#62;');
   });
+
+  it('converts distances and temperatures when rendered in imperial units', () => {
+    const sections = scanSections(result, GP5, EN, 'imperial');
+    expect(section(sections, 'Distance since codes cleared').lines.map((l) => l.value)).toEqual([
+      '771 mi',
+      '1603 mi',
+    ]);
+    const coolant = section(sections, 'Values at the time of the scan').lines.find((l) =>
+      l.label.startsWith('Coolant temperature'),
+    );
+    expect(coolant?.value).toBe('134.6 °F');
+  });
 });

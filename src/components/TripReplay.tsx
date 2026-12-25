@@ -3,8 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { inferGear, type InferredGear } from '../core/analysis/gear';
 import { PRINT_SCALE, type FanPoint } from '../core/analysis/gearFan';
 import { momentAt, type Moment, type TripTimeline } from '../core/analysis/timeline';
+import { convertSpeed, formatTemp, speedUnit, type UnitSystem } from '../core/i18n/units';
 import type { VehicleProfile } from '../core/vehicles/generic';
 import { REPLAY_RATES, useReplay } from '../hooks/useReplay';
+import { useUnitSystem } from '../hooks/useUnitSystem';
 import { M } from '../i18n';
 import { COLORS, FONTS } from '../theme';
 import { GearFan } from './GearFan';
@@ -36,15 +38,16 @@ const gearColor = (gear: InferredGear): string => {
 };
 
 /** The second line of the readout: what does not show on the fan. */
-const conditions = ({ speed, rpm, coolant, voltage }: Moment): string =>
+const conditions = ({ speed, rpm, coolant, voltage }: Moment, units: UnitSystem): string =>
   [
     ...(speed === null && rpm === null ? [M.replay.nothingRead] : []),
-    ...(coolant === null ? [] : [M.replay.coolant(Math.round(coolant))]),
+    ...(coolant === null ? [] : [M.replay.coolant(formatTemp(coolant, units, M))]),
     ...(voltage === null ? [] : [M.replay.voltage(M.num.fixed(voltage, 1))]),
   ].join(', ');
 
 /** A trip on the gear fan with its charts over time. Playing or dragging moves the same dot the Dashboard shows. */
 export const TripReplay = ({ profile, timeline, print, width, fanHeight }: TripReplayProps): React.JSX.Element => {
+  const { units } = useUnitSystem();
   const { atS, playing, rate, toggle, seek, setRate } = useReplay(timeline);
   const now = atS === null ? null : momentAt(timeline, atS);
   const gear = now === null ? null : inferGear(now.rpm, now.speed, profile);
@@ -80,7 +83,7 @@ export const TripReplay = ({ profile, timeline, print, width, fanHeight }: TripR
           <>
             <View style={styles.values}>
               <Text style={[styles.value, styles.speed]}>
-                {now.speed === null ? '—' : Math.round(now.speed)} {M.unit('km/h')}
+                {now.speed === null ? '—' : Math.round(convertSpeed(now.speed, units))} {M.unit(speedUnit(units))}
               </Text>
               <Text
                 style={[styles.value, styles.gear, { color: gearColor(gear) }]}
@@ -93,7 +96,7 @@ export const TripReplay = ({ profile, timeline, print, width, fanHeight }: TripR
                 {now.rpm === null ? '—' : M.num.grouped(Math.round(now.rpm))} {M.unit('rpm')}
               </Text>
             </View>
-            <Text style={[text.muted, styles.tabular]}>{[clock(atS), conditions(now)].filter(Boolean).join('  ')}</Text>
+            <Text style={[text.muted, styles.tabular]}>{[clock(atS), conditions(now, units)].filter(Boolean).join('  ')}</Text>
           </>
         )}
       </View>

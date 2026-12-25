@@ -5,6 +5,7 @@ import { scanSections } from '../core/report/scanReport';
 import { useAdapter } from '../hooks/useAdapter';
 import { useLiveSession } from '../hooks/useLiveSession';
 import { useScan } from '../hooks/useScan';
+import { useUnitSystem } from '../hooks/useUnitSystem';
 import { useVehicleProfile } from '../hooks/useVehicleProfile';
 import { AdapterPickerSheet } from '../components/AdapterPickerSheet';
 import { Button, Screen, text } from '../components/ui';
@@ -16,14 +17,15 @@ const ScanScreen = (): React.JSX.Element => {
   const scan = useScan();
   const live = useLiveSession();
   const { profile } = useVehicleProfile();
+  const { units } = useUnitSystem();
   const { adapter, select: selectAdapter } = useAdapter();
   const [pickerOpen, setPickerOpen] = useState(false);
   const liveBusy = live.status === 'connecting' || live.status === 'live' || live.status === 'reconnecting';
   const scanning = scan.status === 'scanning';
-  const sections = useMemo((): ScanSection[] => (scan.result === null ? [] : scanSections(scan.result, profile, M)), [
-    scan.result,
-    profile,
-  ]);
+  const sections = useMemo(
+    (): ScanSection[] => (scan.result === null ? [] : scanSections(scan.result, profile, M, units)),
+    [scan.result, profile, units],
+  );
   const readAt = sections[0]?.lines[0]?.value ?? '';
 
   const handleSelectAdapter = (picked: SavedAdapter): void => {

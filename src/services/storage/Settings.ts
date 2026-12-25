@@ -5,6 +5,7 @@
  */
 
 import { z } from 'zod';
+import { DEFAULT_UNIT_SYSTEM, type UnitSystem } from '../../core/i18n/units';
 import type { SqlDb } from './Database';
 
 /** A BLE OBD-II adapter chosen by the user and persisted across launches. */
@@ -17,8 +18,12 @@ export type SavedAdapter = z.infer<typeof SavedAdapterSchema>;
 
 const ADAPTER_KEY = 'ble_adapter';
 const VEHICLE_PROFILE_KEY = 'vehicle_profile';
+const UNIT_SYSTEM_KEY = 'unit_system';
 
 const ProfileIdSchema = z.string().min(1);
+
+/** Preferred display unit system persisted across launches. */
+export const UnitSystemSchema: z.ZodType<UnitSystem> = z.enum(['metric', 'imperial']);
 
 /** Reads one raw setting value, or `null` when absent. */
 export const getSetting = async (db: SqlDb, key: string): Promise<string | null> => {
@@ -74,4 +79,18 @@ export const loadSavedVehicleProfileId = async (db: SqlDb): Promise<string | nul
 export const saveVehicleProfileId = async (db: SqlDb, profileId: string): Promise<void> => {
   const valid = ProfileIdSchema.parse(profileId);
   await setSetting(db, VEHICLE_PROFILE_KEY, valid);
+};
+
+/** Loads the saved display unit system, defaulting to `'metric'` when absent or invalid. */
+export const loadUnitSystem = async (db: SqlDb): Promise<UnitSystem> => {
+  const raw = await getSetting(db, UNIT_SYSTEM_KEY);
+  if (raw === null) return DEFAULT_UNIT_SYSTEM;
+  const parsed = UnitSystemSchema.safeParse(raw);
+  return parsed.success ? parsed.data : DEFAULT_UNIT_SYSTEM;
+};
+
+/** Persists the user's preferred display unit system. */
+export const saveUnitSystem = async (db: SqlDb, units: UnitSystem): Promise<void> => {
+  const valid = UnitSystemSchema.parse(units);
+  await setSetting(db, UNIT_SYSTEM_KEY, valid);
 };

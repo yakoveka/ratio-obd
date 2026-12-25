@@ -3,8 +3,10 @@ import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useAdapter } from '../hooks/useAdapter';
 import { useLiveSession } from '../hooks/useLiveSession';
+import { useUnitSystem } from '../hooks/useUnitSystem';
 import { useVehicleProfile, useVehicleProfileBusy } from '../hooks/useVehicleProfile';
 import type { LiveSessionState } from '../hooks/liveSession';
+import { convertReading, type UnitSystem } from '../core/i18n/units';
 import { glossaryText } from '../core/obd/glossary';
 import { M } from '../i18n';
 import { AdapterPickerSheet } from '../components/AdapterPickerSheet';
@@ -39,15 +41,18 @@ const statusLine = (s: LiveSessionState): StatusLine => {
 const glossaryLabel = (name: string): string => glossaryText(name, M)?.label ?? name;
 
 /** Units whose values are whole numbers: no decimals. */
-const WHOLE_UNITS: ReadonlySet<string> = new Set(['bitmask', 'km', 's']);
+const WHOLE_UNITS: ReadonlySet<string> = new Set(['bitmask', 'km', 'mi', 's']);
 
-const formatValue = (value: number, unit: string): string =>
-  `${M.num.fixed(value, WHOLE_UNITS.has(unit) ? 0 : 2)} ${M.unit(unit)}`;
+const formatValue = (value: number, unit: string, units: UnitSystem): string => {
+  const converted = convertReading(value, unit, units);
+  return `${M.num.fixed(converted.value, WHOLE_UNITS.has(converted.unit) ? 0 : 2)} ${M.unit(converted.unit)}`;
+};
 
 const ConnectScreen = (): React.JSX.Element => {
   const s = useLiveSession();
   const { adapter, select: selectAdapter } = useAdapter();
   const { profile, select: selectProfile } = useVehicleProfile();
+  const { units } = useUnitSystem();
   const profileBusy = useVehicleProfileBusy();
   const [glossary, setGlossary] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -146,7 +151,7 @@ const ConnectScreen = (): React.JSX.Element => {
               ecu.values.map((v) => (
                 <Pressable key={v.pid} style={styles.row} onPress={(): void => setGlossary(v.name)}>
                   <Text style={[text.body, styles.name]}>{glossaryLabel(v.name)}</Text>
-                  <Text style={text.value}>{formatValue(v.value, v.unit)}</Text>
+                  <Text style={text.value}>{formatValue(v.value, v.unit, units)}</Text>
                 </Pressable>
               ))
             )}

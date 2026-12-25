@@ -2,6 +2,7 @@
 
 import type { Messages } from '../i18n/en';
 import type { GlossaryText } from '../i18n/glossary.en';
+import { DEFAULT_UNIT_SYSTEM, convertReading, type UnitSystem } from '../i18n/units';
 import type { VehicleProfile } from '../vehicles/generic';
 import { PIDS } from './pids';
 
@@ -52,14 +53,24 @@ const unitOf = (name: string, profile: VehicleProfile): string => {
  * @param m - The texts to use.
  * @returns The entry, or `null` when the value has no glossary text.
  */
-export const glossaryEntry = (name: string, profile: VehicleProfile, m: Messages): GlossaryEntry | null => {
+export const glossaryEntry = (
+  name: string,
+  profile: VehicleProfile,
+  m: Messages,
+  units: UnitSystem = DEFAULT_UNIT_SYSTEM,
+): GlossaryEntry | null => {
   const text = glossaryText(name, m);
   if (text === undefined) return null;
   const lines: GlossaryLine[] = [];
   const range = profile.ranges[name];
   if (range !== undefined) {
+    const siUnit = unitOf(name, profile);
+    const min = convertReading(range.min, siUnit, units);
+    const max = convertReading(range.max, siUnit, units);
+    const formatBound = (v: number): string =>
+      min.unit === siUnit ? m.num.grouped(v) : m.num.grouped(Math.round(v));
     lines.push({
-      text: m.seenRange(m.num.grouped(range.min), m.num.grouped(range.max), m.unit(unitOf(name, profile))),
+      text: m.seenRange(formatBound(min.value), formatBound(max.value), m.unit(min.unit)),
       basis: 'measured',
       source: range.source,
     });

@@ -6,7 +6,7 @@ import { M } from '../i18n';
 import { shareScan } from '../services/scan/shareScan';
 import { createScanStore } from './scan';
 import type { ScanState } from './scan';
-import { connectSavedAdapter, getVehicleProfileStore } from './useLiveSession';
+import { connectSavedAdapter, getUnitSystemStore, getVehicleProfileStore } from './useLiveSession';
 
 /** The Scan tab's state: the scan store plus the share action and its last failure. */
 export interface ScanView extends ScanState {
@@ -37,7 +37,8 @@ export const useScan = (): ScanView => {
     if (result === null) return;
     setShareError(null);
     const profile = getVehicleProfileStore().getState().profile;
-    shareScan(result, profile, M).catch((e: unknown): void => setShareError({ result, message: String(e) }));
+    const units = getUnitSystemStore().getState().units;
+    shareScan(result, profile, M, units).catch((e: unknown): void => setShareError({ result, message: String(e) }));
   }, []);
   return { ...state, share, shareError: shareError?.result === state.result ? shareError.message : null };
 };

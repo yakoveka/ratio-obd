@@ -66,4 +66,13 @@ describe('glossaryEntry', () => {
   it('returns null for a value it has no text for', () => {
     expect(glossaryEntry('no_such_value', GP5, EN)).toBeNull();
   });
+
+  it('converts measured ranges to imperial units when requested', () => {
+    expect(glossaryEntry('coolant_temp', GP5, EN, 'imperial')?.lines[0]?.text).toBe(
+      'Seen on this car: 163 to 185 °F',
+    );
+    expect(glossaryEntry('rpm', GP5, EN, 'imperial')?.lines[0]?.text).toBe(
+      'Seen on this car: 0 to 4,051 rpm',
+    );
+  });
 });

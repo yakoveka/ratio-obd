@@ -334,3 +334,27 @@ describe('distance', () => {
     expect(of('distance', input, GP5).status).toBe('unknown');
   });
 });
+
+describe('healthChecks in imperial units', () => {
+  it('converts coolant, warm-up, and distance lines to °F and miles without changing verdicts', () => {
+    const profile = {
+      ...GP5,
+      health: {
+        ...GP5.health,
+        distanceSinceClear: { km: { '0E': 1000 }, source: 'test baseline' },
+      },
+    };
+    const input: HealthInput = {
+      rows: [...coldStart(400), ...series('distance_since_clear', [1200])],
+      diagnostics: null,
+    };
+    const checks = healthChecks(input, profile, EN, 'imperial');
+    const byId = (id: HealthCheckId): HealthCheck | undefined => checks.find((c) => c.id === id);
+    expect(byId('warmup')?.status).toBe('green');
+    expect(byId('warmup')?.line).toContain('176 °F');
+    expect(byId('coolant')?.status).toBe('green');
+    expect(byId('coolant')?.line).toBe('Peak 176 °F (this car runs 163–185 °F warm)');
+    expect(byId('distance')?.status).toBe('green');
+    expect(byId('distance')?.line).toBe('0E 746 mi (recorded: 0E 621 mi)');
+  });
+});

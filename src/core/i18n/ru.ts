@@ -13,8 +13,10 @@ const COOLANT_NOT_READ = 'Температура антифриза не про�
 
 const UNITS: Readonly<Record<string, string>> = {
   'km/h': 'км/ч',
+  mph: 'миль/ч',
   rpm: 'об/мин',
   km: 'км',
+  mi: 'миль',
   V: 'В',
   kPa: 'кПа',
   'g/s': 'г/с',
@@ -213,7 +215,6 @@ export const RU: Messages = {
     title: 'Поездки',
     recording: 'Запись…',
     minutes: (count: number): string => `${count} мин`,
-    distance: (km: string): string => `${km} км`,
     subtitle: (duration: string, enginePct: number): string => `${duration}, двигатель работал ${enginePct}%`,
     readings,
     noReadings: 'Нет показаний',
@@ -221,13 +222,13 @@ export const RU: Messages = {
     electric: (pct: number): string => `На электротяге ${pct}% времени в движении`,
     engineTransitions: (count: number): string =>
       `${count} ${pluralRu(count, 'запуск или остановка', 'запуска и остановки', 'запусков и остановок')} двигателя`,
-    neverWarm: 'Антифриз не прогрелся до 60 °C',
-    warmup: (targetC: number, engineMin: string, clockMin: string): string =>
-      `${targetC} °C через ${engineMin} мин работы двигателя (всего ${clockMin} мин)`,
+    neverWarm: (threshold: string): string => `Антифриз не прогрелся до ${threshold}`,
+    warmup: (target: string, engineMin: string, clockMin: string): string =>
+      `${target} через ${engineMin} мин работы двигателя (всего ${clockMin} мин)`,
     noGearPeaks: 'Пики передач: нет',
     // Semicolons: the numbers themselves have commas.
     gearPeaks: (peaks: readonly string[]): string => `Пики передач: ${peaks.join('; ')} об/мин на км/ч`,
-    distanceCounter: (km: string): string => `Счётчик пробега (PID 31): ${km} км`,
+    distanceCounter: (distance: string): string => `Счётчик пробега (PID 31): ${distance}`,
     loadingReplay: 'Загрузка повтора…',
     tooShort: 'Слишком мало показаний для повтора',
     share: 'Поделиться поездкой',
@@ -238,7 +239,7 @@ export const RU: Messages = {
   replay: {
     hint: 'Запустите повтор или ведите пальцем по графикам, чтобы посмотреть любой момент.',
     nothingRead: 'здесь ничего не прочитано',
-    coolant: (celsius: number): string => `антифриз ${celsius} °C`,
+    coolant: (temp: string): string => `антифриз ${temp}`,
     voltage: (volts: string): string => `12 В: ${volts} В`,
     play: 'Пуск',
     pause: 'Пауза',
@@ -288,13 +289,13 @@ export const RU: Messages = {
       note: 'От наименьшего до наибольшего по цилиндрам. Читаются в начале поездки, поэтому относятся к предыдущей.',
     },
     warmup: {
-      title: (targetC: number): string => `Прогрев до ${targetC} °C`,
+      title: (target: string): string => `Прогрев до ${target}`,
       notCold: 'Не холодный запуск',
-      never: (targetC: number, startC: string): string => `Не дошёл до ${targetC} °C, начало с ${startC} °C`,
-      took: (minutes: string, startC: string): string => `${minutes} мин работы двигателя, начало с ${startC} °C`,
-      note: (coldC: number, targetC: number): string =>
-        `Минуты работы двигателя для запусков при ${coldC} °C и холоднее. Кольцо значит, что поездка закончилась раньше, чем стало ${targetC} °C.`,
-      baseline: (minutes: string, startC: number): string => `${minutes} мин с ${startC} °C`,
+      never: (target: string, start: string): string => `Не дошёл до ${target}, начало с ${start}`,
+      took: (minutes: string, start: string): string => `${minutes} мин работы двигателя, начало с ${start}`,
+      note: (cold: string, target: string): string =>
+        `Минуты работы двигателя для запусков при ${cold} и холоднее. Кольцо значит, что поездка закончилась раньше, чем стало ${target}.`,
+      baseline: (minutes: string, start: string): string => `${minutes} мин с ${start}`,
     },
   },
 
@@ -333,22 +334,23 @@ export const RU: Messages = {
       label: 'Время прогрева',
       noBaseline: 'Для этой машины нет эталона прогрева',
       notRead: COOLANT_NOT_READ,
-      startedWarm: (startC: string): string => `Запуск на тёплом двигателе (${startC} °C); нужен запуск ниже 25 °C`,
-      reached: (targetC: number, minutes: string, usualMinutes: string, usualStartC: number): string =>
-        `${targetC} °C через ${minutes} мин работы двигателя (эта машина: ${usualMinutes} мин с ${usualStartC} °C)`,
-      never: (targetC: number, minutes: string): string =>
-        `За ${minutes} мин работы двигателя температура не дошла до ${targetC} °C`,
-      tooShort: (targetC: number): string => `Поездка слишком короткая, чтобы дойти до ${targetC} °C`,
+      startedWarm: (start: string, coldLimit: string): string =>
+        `Запуск на тёплом двигателе (${start}); нужен запуск ниже ${coldLimit}`,
+      reached: (target: string, minutes: string, usualMinutes: string, usualStart: string): string =>
+        `${target} через ${minutes} мин работы двигателя (эта машина: ${usualMinutes} мин с ${usualStart})`,
+      never: (target: string, minutes: string): string =>
+        `За ${minutes} мин работы двигателя температура не дошла до ${target}`,
+      tooShort: (target: string): string => `Поездка слишком короткая, чтобы дойти до ${target}`,
     },
     coolant: {
       label: 'Температура прогретого антифриза',
       noRange: 'Для этой машины нет диапазона температуры антифриза',
       notRead: COOLANT_NOT_READ,
-      neverWarm: (peakC: string): string => `Двигатель так и не прогрелся (максимум ${peakC} °C)`,
-      above: (peakC: number, maxC: number): string =>
-        `Максимум ${peakC} °C, выше ${maxC} °C, которые эта машина показывала до сих пор`,
-      ok: (peakC: number, minC: number, maxC: number): string =>
-        `Максимум ${peakC} °C (прогретая, эта машина держит ${minC}–${maxC} °C)`,
+      neverWarm: (peak: string): string => `Двигатель так и не прогрелся (максимум ${peak})`,
+      above: (peak: string, max: string): string =>
+        `Максимум ${peak}, выше ${max}, которые эта машина показывала до сих пор`,
+      ok: (peak: string, min: string, max: string, unit: string): string =>
+        `Максимум ${peak} (прогретая, эта машина держит ${min}–${max} ${unit})`,
     },
     voltage: {
       label: 'Поведение сети 12 В',
@@ -375,11 +377,11 @@ export const RU: Messages = {
     distance: {
       label: 'Пробег после сброса ошибок',
       notRead: 'Пробег после сброса ошибок не прочитан',
-      value: (ecu: string, km: number): string => `${ecu} ${km} км`,
+      value: (ecu: string, distance: string): string => `${ecu} ${distance}`,
       noBaseline: (values: string): string => `${values}; для этой машины нет записанного значения для сравнения`,
-      lower: (values: string, recorded: string): string =>
-        `${values}; меньше записанного (${recorded} км): с тех пор ошибки сбросили или блок управления обновили`,
-      ok: (values: string, recorded: string): string => `${values} (записано: ${recorded} км)`,
+      lower: (values: string, recorded: string, unit: string): string =>
+        `${values}; меньше записанного (${recorded} ${unit}): с тех пор ошибки сбросили или блок управления обновили`,
+      ok: (values: string, recorded: string, unit: string): string => `${values} (записано: ${recorded} ${unit})`,
       notPolled: (ecus: readonly string[]): string =>
         `. ЭБУ ${ecus.join(', ')} в поездках не ${ecus.length === 1 ? 'опрашивается' : 'опрашиваются'}; вкладка «Скан» читает все блоки управления`,
     },
@@ -428,7 +430,6 @@ export const RU: Messages = {
     distance: {
       title: 'Пробег после сброса ошибок',
       note: 'У каждого блока управления свой счётчик. Маленькое число значит, что ошибки недавно сбросили или блок перепрошили.',
-      km: (km: number): string => `${km} км`,
       missing: 'Нет данных',
     },
     values: {
@@ -459,6 +460,47 @@ export const RU: Messages = {
 
   settings: {
     title: 'Настройки',
-    placeholder: 'Здесь появятся адрес сервера и настройки опроса',
+    sections: {
+      vehicle: 'Машина',
+      adapter: 'Адаптер OBD-II',
+      display: 'Отображение',
+      about: 'О приложении',
+    },
+    vehicle: {
+      change: 'Сменить',
+      busyHint: 'Отключитесь и дождитесь окончания скана, чтобы сменить профиль.',
+    },
+    adapter: {
+      none: 'Адаптер не выбран',
+      choose: 'Выбрать адаптер',
+      change: 'Сменить',
+      forget: 'Забыть',
+      busyHint: 'Отключитесь и дождитесь окончания скана, чтобы сменить адаптер.',
+    },
+    units: {
+      label: 'Единицы измерения',
+      metric: 'Метрические',
+      metricDetail: 'км/ч, км, °C',
+      imperial: 'Имперские',
+      imperialDetail: 'миль/ч, миль, °F',
+      note: 'Записанные поездки и CSV-экспорт всегда сохраняются в метрических единицах (СИ).',
+    },
+    language: {
+      label: 'Язык',
+      current: 'Русский',
+      openSystem: 'Системные настройки',
+      note: 'Язык Ratio OBD задаётся в системных настройках устройства.',
+    },
+    about: {
+      version: (version: string): string => `Ratio OBD, версия ${version}`,
+      readOnlyTitle: 'Только чтение',
+      readOnlyBody:
+        'Каждая команда проходит строгий список разрешённых команд чтения. Ratio OBD никогда не записывает данные в машину, не сбрасывает ошибки и не меняет настройки ЭБУ.',
+      privacyTitle: 'Офлайн и приватно',
+      privacyBody:
+        'Все поездки и диагностика хранятся локально на телефоне. Без аккаунтов, аналитики и сетевых запросов.',
+      privacyLink: 'Политика конфиденциальности',
+      linkFailed: 'Не удалось открыть ссылку.',
+    },
   },
 };

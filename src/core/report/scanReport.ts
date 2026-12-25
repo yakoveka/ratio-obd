@@ -5,6 +5,12 @@
  */
 
 import type { Messages } from '../i18n/en';
+import {
+  DEFAULT_UNIT_SYSTEM,
+  convertReading,
+  formatDistance,
+  type UnitSystem,
+} from '../i18n/units';
 import type { Monitor } from '../obd/diagnostics';
 import { glossaryText } from '../obd/glossary';
 import type { ScanResult } from '../obd/scan';
@@ -102,13 +108,13 @@ const readinessSection = (r: ScanResult, m: Messages): ScanSection => ({
   }),
 });
 
-const distanceSection = (r: ScanResult, m: Messages): ScanSection => {
+const distanceSection = (r: ScanResult, m: Messages, units: UnitSystem): ScanSection => {
   const lines = r.values
     .filter((v): boolean => v.pid === 0x31)
     .map(
       (v): ScanLine => ({
         label: m.report.ecu(v.ecu),
-        value: m.report.distance.km(Math.round(v.value)),
+        value: formatDistance(v.value, units, m, 0),
         note: null,
       }),
     );
@@ -119,7 +125,7 @@ const distanceSection = (r: ScanResult, m: Messages): ScanSection => {
   };
 };
 
-const valuesSection = (r: ScanResult, profile: VehicleProfile, m: Messages): ScanSection => {
+const valuesSection = (r: ScanResult, profile: VehicleProfile, m: Messages, units: UnitSystem): ScanSection => {
   const noted = new Set<string>();
   return {
     title: m.report.values.title,
@@ -133,9 +139,10 @@ const valuesSection = (r: ScanResult, profile: VehicleProfile, m: Messages): Sca
           ? null
           : (profile.notes[v.name]?.find((n): boolean => n.basis === 'measured')?.text[m.lang] ?? null);
         noted.add(v.name);
+        const converted = convertReading(v.value, v.unit, units);
         return {
           label: m.report.values.label(glossaryText(v.name, m)?.label ?? v.name, v.ecu),
-          value: `${m.num.fixed(v.value, 1)} ${m.unit(v.unit)}`,
+          value: `${m.num.fixed(converted.value, 1)} ${m.unit(converted.unit)}`,
           note,
         };
       }),
@@ -174,13 +181,18 @@ const infoSection = (r: ScanResult, m: Messages): ScanSection => {
  * @param profile - The car the scan ran on.
  * @param m - The texts to use.
  */
-export const scanSections = (r: ScanResult, profile: VehicleProfile, m: Messages): ScanSection[] => [
+export const scanSections = (
+  r: ScanResult,
+  profile: VehicleProfile,
+  m: Messages,
+  units: UnitSystem = DEFAULT_UNIT_SYSTEM,
+): ScanSection[] => [
   scanSection(r, profile, m),
   ecuSection(r, profile, m),
   faultSection(r, m),
   readinessSection(r, m),
-  distanceSection(r, m),
-  valuesSection(r, profile, m),
+  distanceSection(r, m, units),
+  valuesSection(r, profile, m, units),
   ...(profile.mode22.length > 0 ? [batterySection(m)] : []),
   infoSection(r, m),
 ];
@@ -208,9 +220,14 @@ const STYLE = [
  * @param profile - The car the scan ran on.
  * @param m - The texts to use.
  */
-export const scanHtml = (r: ScanResult, profile: VehicleProfile, m: Messages): string => {
+export const scanHtml = (
+  r: ScanResult,
+  profile: VehicleProfile,
+  m: Messages,
+  units: UnitSystem = DEFAULT_UNIT_SYSTEM,
+): string => {
   const date = localDateTime(r.readAt);
-  const sections = scanSections(r, profile, m)
+  const sections = scanSections(r, profile, m, units)
     .map((section: ScanSection): string => {
       const note = section.note === null ? '' : `<p class="note">${escapeHtml(section.note)}</p>`;
       const rows = section.lines

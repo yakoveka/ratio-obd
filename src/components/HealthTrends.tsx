@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { COLD_START_MAX_C, LTFT_OIL_HYPOTHESIS_PCT, LTFT_USUAL_PCT } from '../core/analysis/health';
 import { axisTicks, type TrendPoint } from '../core/analysis/trends';
+import { formatTemp, type UnitSystem } from '../core/i18n/units';
 import type { VehicleProfile } from '../core/vehicles/generic';
+import { useUnitSystem } from '../hooks/useUnitSystem';
 import { M } from '../i18n';
 import { COLORS, FONTS } from '../theme';
 import { TrendChart, type TrendMark } from './TrendChart';
@@ -28,11 +30,11 @@ const ltftText = ({ ltft }: TrendPoint): string => {
   return ltft.min === ltft.max ? `${signed(ltft.min)}%` : M.trends.ltft.range(signed(ltft.min), signed(ltft.max));
 };
 
-const warmupText = ({ warmup }: TrendPoint, targetC: number): string => {
+const warmupText = ({ warmup }: TrendPoint, targetC: number, units: UnitSystem): string => {
   if (warmup === null) return M.trends.warmup.notCold;
-  const start = M.num.fixed(warmup.startC, 0);
+  const start = formatTemp(warmup.startC, units, M);
   return warmup.engineS === null
-    ? M.trends.warmup.never(targetC, start)
+    ? M.trends.warmup.never(formatTemp(targetC, units, M), start)
     : M.trends.warmup.took(minutes(warmup.engineS), start);
 };
 
@@ -58,6 +60,7 @@ const StepButton = ({ title, accessibilityLabel, disabled, onPress }: StepButton
 
 /** Fuel trim, misfires and warm-up over all ended trips. One trip is selected in all three charts. */
 export const HealthTrends = ({ trends, profile, width, onDragging }: HealthTrendsProps): React.JSX.Element | null => {
+  const { units } = useUnitSystem();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const first = trends[0];
   const last = trends[trends.length - 1];
@@ -137,15 +140,15 @@ export const HealthTrends = ({ trends, profile, width, onDragging }: HealthTrend
       {warmup !== null && (
         <TrendChart
           {...shared}
-          title={M.trends.warmup.title(warmup.targetC)}
-          valueText={warmupText(point, warmup.targetC)}
-          note={M.trends.warmup.note(COLD_START_MAX_C, warmup.targetC)}
+          title={M.trends.warmup.title(formatTemp(warmup.targetC, units, M))}
+          valueText={warmupText(point, warmup.targetC, units)}
+          note={M.trends.warmup.note(formatTemp(COLD_START_MAX_C, units, M), formatTemp(warmup.targetC, units, M))}
           marks={warmups}
           ticks={axisTicks(Math.max(highest(warmups), warmup.engineS / 60))}
           unit=""
           reference={{
             value: warmup.engineS / 60,
-            label: M.trends.warmup.baseline(minutes(warmup.engineS), warmup.startC),
+            label: M.trends.warmup.baseline(minutes(warmup.engineS), formatTemp(warmup.startC, units, M)),
           }}
         />
       )}

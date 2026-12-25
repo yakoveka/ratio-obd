@@ -10,7 +10,9 @@ import {
   getSetting,
   loadSavedAdapter,
   loadSavedVehicleProfileId,
+  loadUnitSystem,
   saveAdapter,
+  saveUnitSystem,
   saveVehicleProfileId,
   setSetting,
 } from './Settings';
@@ -78,5 +80,22 @@ describe('saved vehicle profile persistence', () => {
     await setSetting(db, 'vehicle_profile', '');
     expect(await loadSavedVehicleProfileId(db)).toBeNull();
     await expect(saveVehicleProfileId(db, '')).rejects.toThrow();
+  });
+});
+
+describe('unit system persistence', () => {
+  it('defaults to metric when unset or invalid', async () => {
+    const db = await openDb();
+    expect(await loadUnitSystem(db)).toBe('metric');
+    await setSetting(db, 'unit_system', 'furlongs');
+    expect(await loadUnitSystem(db)).toBe('metric');
+  });
+
+  it('round-trips metric and imperial preferences', async () => {
+    const db = await openDb();
+    await saveUnitSystem(db, 'imperial');
+    expect(await loadUnitSystem(db)).toBe('imperial');
+    await saveUnitSystem(db, 'metric');
+    expect(await loadUnitSystem(db)).toBe('metric');
   });
 });

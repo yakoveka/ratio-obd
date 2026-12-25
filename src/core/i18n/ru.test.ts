@@ -60,16 +60,19 @@ describe('Russian texts', () => {
   });
 
   it('spells every unit the app shows', () => {
-    expect(['km/h', 'rpm', 'km', 'V', 'kPa', 'g/s', 's'].map(RU.unit)).toEqual([
+    expect(['km/h', 'mph', 'rpm', 'km', 'mi', 'V', 'kPa', 'g/s', 's'].map(RU.unit)).toEqual([
       'км/ч',
+      'миль/ч',
       'об/мин',
       'км',
+      'миль',
       'В',
       'кПа',
       'г/с',
       'с',
     ]);
     expect(RU.unit('°C')).toBe('°C');
+    expect(RU.unit('°F')).toBe('°F');
   });
 
   it('uses the plural form that fits the count', () => {

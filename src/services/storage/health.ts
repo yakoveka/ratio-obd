@@ -11,6 +11,7 @@ import { healthChecks, type HealthCheck } from '../../core/analysis/health';
 import type { SummaryRow } from '../../core/analysis/summary';
 import { tripTrends, type TrendPoint } from '../../core/analysis/trends';
 import type { Messages } from '../../core/i18n/en';
+import { DEFAULT_UNIT_SYSTEM, type UnitSystem } from '../../core/i18n/units';
 import type { Diagnostics, EcuDiagnostics } from '../../core/obd/diagnostics';
 import type { VehicleProfile } from '../../core/vehicles/generic';
 import type { SqlDb } from './Database';
@@ -58,6 +59,7 @@ export const latestTripHealth = async (
   db: SqlDb,
   profile: VehicleProfile,
   m: Messages,
+  units: UnitSystem = DEFAULT_UNIT_SYSTEM,
 ): Promise<TripHealth | null> => {
   const trip = await db.getFirstAsync<LatestTripRow>(
     'SELECT id, started_at AS startedAt, diagnostics FROM trips WHERE ended_at IS NOT NULL ORDER BY started_at DESC LIMIT 1',
@@ -68,7 +70,7 @@ export const latestTripHealth = async (
     [trip.id],
   );
   const diagnostics = parseDiagnostics(trip.diagnostics);
-  return { tripId: trip.id, startedAt: trip.startedAt, checks: healthChecks({ rows, diagnostics }, profile, m) };
+  return { tripId: trip.id, startedAt: trip.startedAt, checks: healthChecks({ rows, diagnostics }, profile, m, units) };
 };
 
 /** The columns {@link loadTrends} reads: never the readings, only what is stored per trip. */
