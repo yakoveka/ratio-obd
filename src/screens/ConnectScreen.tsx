@@ -3,11 +3,13 @@ import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useAdapter } from '../hooks/useAdapter';
 import { useLiveSession } from '../hooks/useLiveSession';
+import { useVehicleProfile, useVehicleProfileBusy } from '../hooks/useVehicleProfile';
 import type { LiveSessionState } from '../hooks/liveSession';
 import { glossaryText } from '../core/obd/glossary';
 import { M } from '../i18n';
 import { AdapterPickerSheet } from '../components/AdapterPickerSheet';
 import { GlossarySheet } from '../components/GlossarySheet';
+import { VehicleProfilePickerSheet } from '../components/VehicleProfilePickerSheet';
 import { Button, Screen, text } from '../components/ui';
 import type { SavedAdapter } from '../services/storage/Settings';
 import { COLORS, FONTS } from '../theme';
@@ -45,8 +47,11 @@ const formatValue = (value: number, unit: string): string =>
 const ConnectScreen = (): React.JSX.Element => {
   const s = useLiveSession();
   const { adapter, select: selectAdapter } = useAdapter();
+  const { profile, select: selectProfile } = useVehicleProfile();
+  const profileBusy = useVehicleProfileBusy();
   const [glossary, setGlossary] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [profilePickerOpen, setProfilePickerOpen] = useState(false);
   const [connectAfterPick, setConnectAfterPick] = useState(false);
   const running = s.status === 'connecting' || s.status === 'live' || s.status === 'reconnecting';
   useEffect((): (() => void) | undefined => {
@@ -73,6 +78,11 @@ const ConnectScreen = (): React.JSX.Element => {
     });
   };
 
+  const handleSelectProfile = (profileId: string): void => {
+    setProfilePickerOpen(false);
+    void selectProfile(profileId);
+  };
+
   return (
     <Screen>
       <Text style={[text.title, { color: status.color }]}>{status.text}</Text>
@@ -89,6 +99,19 @@ const ConnectScreen = (): React.JSX.Element => {
           <Text style={styles.changeAdapter}>
             {adapter === null ? M.connect.chooseAdapter : M.connect.changeAdapter}
           </Text>
+        </Pressable>
+      </View>
+      <View style={styles.adapterRow}>
+        <Text style={[text.muted, styles.adapterName]} numberOfLines={1}>
+          {M.connect.vehicle(profile.name)}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          disabled={profileBusy}
+          onPress={(): void => setProfilePickerOpen(true)}
+          style={profileBusy ? styles.disabled : undefined}
+        >
+          <Text style={styles.changeAdapter}>{M.connect.changeVehicle}</Text>
         </Pressable>
       </View>
       {s.tripId !== null && <Text style={styles.recording}>{M.connect.recording}</Text>}
@@ -139,6 +162,13 @@ const ConnectScreen = (): React.JSX.Element => {
           setPickerOpen(false);
           setConnectAfterPick(false);
         }}
+      />
+      <VehicleProfilePickerSheet
+        visible={profilePickerOpen}
+        selectedId={profile.id}
+        busy={profileBusy}
+        onSelect={handleSelectProfile}
+        onClose={(): void => setProfilePickerOpen(false)}
       />
     </Screen>
   );

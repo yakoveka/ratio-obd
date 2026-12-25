@@ -6,11 +6,12 @@
 import type { SummaryRow } from '../../core/analysis/summary';
 import { summarize } from '../../core/analysis/summary';
 import { tripPrint } from '../../core/analysis/tripPrint';
+import { GENERIC } from '../../core/vehicles/generic';
 import { GP5 } from '../../core/vehicles/gp5';
 import { openNodeDb } from '../../../test/nodeSqlite';
 import { createTrip, endTrip, migrate, type SqlDb } from './Database';
 import { listTrips, loadTrips, type TripListItem } from './Export';
-import { fillSummaries, parseSummary } from './summaries';
+import { clearCachedTripAnalysis, fillSummaries, parseSummary } from './summaries';
 
 const STARTED = '2026-11-17T09:00:00.000Z';
 const ENDED = '2026-11-17T09:10:00.000Z';
@@ -105,6 +106,26 @@ describe('fillSummaries', () => {
     expect(await fillSummaries(db, GP5)).toBe(0);
     const [item] = await listTrips(db);
     expect(item?.summary).toBeNull();
+  });
+
+  it('recomputes cached summaries and prints after clearCachedTripAnalysis', async () => {
+    const db = await openDb();
+    await createTrip(db, TRIP, STARTED);
+    await insertRows(db, TRIP, drive());
+    await endTrip(db, TRIP, ENDED);
+
+    expect(await fillSummaries(db, GENERIC)).toBe(1);
+    const [before] = await listTrips(db);
+    expect(before?.summary?.absoluteLoadOutliers).toBe(0);
+
+    await clearCachedTripAnalysis(db);
+    const [cleared] = await listTrips(db);
+    expect(cleared?.summary).toBeNull();
+    expect(cleared?.print).toBeNull();
+
+    expect(await fillSummaries(db, GP5)).toBe(1);
+    const [after] = await listTrips(db);
+    expect(after?.summary?.absoluteLoadOutliers).toBe(1);
   });
 });
 

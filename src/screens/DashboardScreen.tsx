@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { useLiveSession } from '../hooks/useLiveSession';
+import { useVehicleProfile } from '../hooks/useVehicleProfile';
 import { selectDashboard, type DashboardView } from '../hooks/dashboard';
 import type { LiveStatus } from '../hooks/liveSession';
 import { LIVE_SCALE, type FanPoint } from '../core/analysis/gearFan';
-import { GP5 } from '../core/vehicles/gp5';
 import { GearFan } from '../components/GearFan';
 import { gearText } from '../components/gearText';
 import { GlossarySheet } from '../components/GlossarySheet';
@@ -52,10 +52,11 @@ const Reading = ({ label, value, unit, stale, onPress }: ReadingProps): React.JS
 
 const DashboardScreen = (): React.JSX.Element => {
   const s = useLiveSession();
+  const { profile } = useVehicleProfile();
   const [glossary, setGlossary] = useState<string | null>(null);
   const [plot, setPlot] = useState({ width: 0, height: 0 });
   const [trail, setTrail] = useState<FanPoint[]>([]);
-  const view = selectDashboard(s, GP5);
+  const view = selectDashboard(s, profile);
   const { speed, rpm, stale } = view;
   const status = statusText(s.status);
   const now: FanPoint | null = speed === null || rpm === null ? null : { speed, rpm };
@@ -80,7 +81,7 @@ const DashboardScreen = (): React.JSX.Element => {
       >
         {plot.width > 0 && (
           <GearFan
-            profile={GP5}
+            profile={profile}
             scale={LIVE_SCALE}
             width={plot.width}
             height={plot.height}

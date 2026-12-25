@@ -9,6 +9,7 @@ import { readDiagnostics } from '../core/obd/diagnostics';
 import type { Fault } from '../core/obd/fault';
 import { LinkLost, preferredEcus } from '../core/obd/session';
 import type { ClosableLink } from '../core/obd/session';
+import { GENERIC, type VehicleProfile } from '../core/vehicles/generic';
 import { GP5 } from '../core/vehicles/gp5';
 import { migrate, type SqlDb } from '../services/storage/Database';
 import { createLiveSession } from './liveSession';
@@ -263,6 +264,49 @@ describe('createLiveSession', () => {
     expect(aborted).toBe(true);
     expect(store.getState().status).toBe('stopped');
     expect(store.getState().lastEvent).toBeNull();
+  });
+
+  it('resolves the active profile on each start when given a profile loader', async () => {
+    const genericTable = new Map<string, string>([
+      ...['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATSP0', 'ATAT1'].map(
+        (cmd: string): [string, string] => [cmd, 'OK\r\r'],
+      ),
+      ['0100', '7E806410088180000\r\r'],
+      ['010C0D', 'NO DATA\r\r'],
+      ['010C1', 'NO DATA\r\r'],
+      ['010C', '7E804410C1AF8\r\r'],
+      ['010D', '7E803410D28\r\r'],
+      ['0105', '7E803410561\r\r'],
+    ]);
+    let active: VehicleProfile = GENERIC;
+    const links: ReplayLink[] = [];
+    const store = createLiveSession(
+      async (): Promise<ClosableLink> => {
+        const link = new ReplayLink(active.id === 'generic' ? genericTable : replies);
+        links.push(link);
+        return link;
+      },
+      async (): Promise<VehicleProfile> => active,
+      { retryMs: 0, now: countingClock() },
+    );
+
+    const first = store.getState().start();
+    await waitFor(() => store.getState().status === 'live');
+    store.getState().stop();
+    await first;
+
+    expect(links[0]?.sent).toContain('ATSP0');
+    expect(links[0]?.sent).not.toContain('ATSP7');
+    expect(links[0]?.sent).not.toContain('ATSHDB33F1');
+
+    active = GP5;
+    const second = store.getState().start();
+    await waitFor(() => store.getState().status === 'live');
+    store.getState().stop();
+    await second;
+
+    expect(links[1]?.sent).toContain('ATSP7');
+    expect(links[1]?.sent).toContain('ATSHDB33F1');
   });
 });
 

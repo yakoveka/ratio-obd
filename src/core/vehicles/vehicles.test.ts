@@ -1,6 +1,12 @@
 import { PIDS } from '../obd/pids';
 import { GENERIC } from './generic';
 import { GP5 } from './gp5';
+import {
+  DEFAULT_VEHICLE_PROFILE,
+  VEHICLE_PROFILES,
+  findVehicleProfile,
+  resolveVehicleProfile,
+} from './registry';
 
 describe('GP5 profile', () => {
   const names = new Set([...PIDS.values()].map((p) => p.name));
@@ -51,5 +57,29 @@ describe('generic profile', () => {
     expect(GENERIC.mode22).toEqual([]);
     expect(GENERIC.ranges).toEqual({});
     expect(GENERIC.plausibleMax).toEqual({});
+  });
+});
+
+describe('vehicle profile registry', () => {
+  it('lists Generic OBD-II first as the default and keeps unique ids', () => {
+    expect(DEFAULT_VEHICLE_PROFILE).toBe(GENERIC);
+    expect(VEHICLE_PROFILES[0]).toBe(GENERIC);
+    expect(VEHICLE_PROFILES).toContain(GP5);
+    const ids = VEHICLE_PROFILES.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('finds registered profiles by id and returns null for unknown ids', () => {
+    expect(findVehicleProfile('generic')).toBe(GENERIC);
+    expect(findVehicleProfile('gp5')).toBe(GP5);
+    expect(findVehicleProfile('unknown-car')).toBeNull();
+  });
+
+  it('resolves unknown, null, or undefined ids back to Generic OBD-II', () => {
+    expect(resolveVehicleProfile('gp5')).toBe(GP5);
+    expect(resolveVehicleProfile('generic')).toBe(GENERIC);
+    expect(resolveVehicleProfile('removed-profile')).toBe(GENERIC);
+    expect(resolveVehicleProfile(null)).toBe(GENERIC);
+    expect(resolveVehicleProfile(undefined)).toBe(GENERIC);
   });
 });

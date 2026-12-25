@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
-import { GP5 } from '../core/vehicles/gp5';
 import { M } from '../i18n';
 import type { SqlDb } from '../services/storage/Database';
 import { latestTripHealth, type TripHealth } from '../services/storage/health';
 import { getTripDb } from './useLiveSession';
+import { useVehicleProfile } from './useVehicleProfile';
 
 /** The Health tab's state: the newest ended trip's checks, the last failure, and a refresh. */
 export interface HealthState {
@@ -14,16 +14,17 @@ export interface HealthState {
 
 /** Loads the newest ended trip's health checks, keeping failures in `error`. */
 export const useHealth = (): HealthState => {
+  const { profile } = useVehicleProfile();
   const [health, setHealth] = useState<TripHealth | null>(null);
   const [error, setError] = useState<string | null>(null);
   const refresh = useCallback((): void => {
     getTripDb()
-      .then((db: SqlDb): Promise<TripHealth | null> => latestTripHealth(db, GP5, M))
+      .then((db: SqlDb): Promise<TripHealth | null> => latestTripHealth(db, profile, M))
       .then((result: TripHealth | null): void => {
         setHealth(result);
         setError(null);
       })
       .catch((e: unknown): void => setError(String(e)));
-  }, []);
+  }, [profile]);
   return { health, error, refresh };
 };

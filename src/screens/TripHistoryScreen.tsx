@@ -3,9 +3,10 @@ import { View, Text, Pressable, FlatList, StyleSheet, useWindowDimensions } from
 import { useFocusEffect } from '@react-navigation/native';
 import { PRINT_SCALE, type FanPoint } from '../core/analysis/gearFan';
 import type { GearPeak } from '../core/analysis/summary';
-import { GP5 } from '../core/vehicles/gp5';
+import type { VehicleProfile } from '../core/vehicles/generic';
 import { useTrips } from '../hooks/useTrips';
 import { useTripTimeline } from '../hooks/useTripTimeline';
+import { useVehicleProfile } from '../hooks/useVehicleProfile';
 import type { TripListItem } from '../services/storage/Export';
 import { GearFan } from '../components/GearFan';
 import { TripReplay } from '../components/TripReplay';
@@ -67,20 +68,21 @@ const NO_PRINT: readonly FanPoint[] = [];
 
 interface OpenTripProps {
   trip: TripListItem;
+  profile: VehicleProfile;
   width: number;
 }
 
 /** An opened trip's fan, replay and charts; the fan alone until its readings are loaded. */
-const OpenTrip = ({ trip, width }: OpenTripProps): React.JSX.Element => {
+const OpenTrip = ({ trip, profile, width }: OpenTripProps): React.JSX.Element => {
   const { loading, timeline, error } = useTripTimeline(trip.id);
   const print = trip.print ?? NO_PRINT;
   const fanHeight = width * LARGE_PRINT_RATIO;
   if (timeline !== null) {
-    return <TripReplay profile={GP5} timeline={timeline} print={print} width={width} fanHeight={fanHeight} />;
+    return <TripReplay profile={profile} timeline={timeline} print={print} width={width} fanHeight={fanHeight} />;
   }
   return (
     <>
-      <GearFan profile={GP5} scale={PRINT_SCALE} width={width} height={fanHeight} labels print={print} />
+      <GearFan profile={profile} scale={PRINT_SCALE} width={width} height={fanHeight} labels print={print} />
       {error !== null && <Text style={text.error}>{error}</Text>}
       {error === null && <Text style={text.muted}>{loading ? M.trips.loadingReplay : M.trips.tooShort}</Text>}
     </>
@@ -88,6 +90,7 @@ const OpenTrip = ({ trip, width }: OpenTripProps): React.JSX.Element => {
 };
 
 const TripHistoryScreen = (): React.JSX.Element => {
+  const { profile } = useVehicleProfile();
   const { trips, error, refresh, share } = useTrips();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const printWidth = useWindowDimensions().width - 2 * GUTTER;
@@ -108,7 +111,7 @@ const TripHistoryScreen = (): React.JSX.Element => {
           onPress={(): void => setExpandedId(open ? null : item.id)}
         >
           {!open && (
-            <GearFan profile={GP5} scale={PRINT_SCALE} width={84} height={72} print={item.print ?? []} />
+            <GearFan profile={profile} scale={PRINT_SCALE} width={84} height={72} print={item.print ?? []} />
           )}
           <View style={styles.details}>
             <Text style={styles.headline}>{headline(item)}</Text>
@@ -118,7 +121,7 @@ const TripHistoryScreen = (): React.JSX.Element => {
         </Pressable>
         {open && (
           <>
-            {item.endedAt !== null && <OpenTrip trip={item} width={printWidth} />}
+            {item.endedAt !== null && <OpenTrip trip={item} profile={profile} width={printWidth} />}
             {detailLines(item).map(
               (line: string): React.JSX.Element => (
                 <Text key={line} style={text.body}>

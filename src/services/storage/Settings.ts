@@ -16,6 +16,9 @@ export const SavedAdapterSchema = z.object({
 export type SavedAdapter = z.infer<typeof SavedAdapterSchema>;
 
 const ADAPTER_KEY = 'ble_adapter';
+const VEHICLE_PROFILE_KEY = 'vehicle_profile';
+
+const ProfileIdSchema = z.string().min(1);
 
 /** Reads one raw setting value, or `null` when absent. */
 export const getSetting = async (db: SqlDb, key: string): Promise<string | null> => {
@@ -57,4 +60,18 @@ export const saveAdapter = async (db: SqlDb, adapter: SavedAdapter): Promise<voi
 /** Clears the saved BLE adapter. */
 export const clearSavedAdapter = async (db: SqlDb): Promise<void> => {
   await deleteSetting(db, ADAPTER_KEY);
+};
+
+/** Loads the saved vehicle profile id, or `null` when none is saved or the stored value is empty. */
+export const loadSavedVehicleProfileId = async (db: SqlDb): Promise<string | null> => {
+  const raw = await getSetting(db, VEHICLE_PROFILE_KEY);
+  if (raw === null) return null;
+  const parsed = ProfileIdSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+};
+
+/** Persists the user's selected vehicle profile id. */
+export const saveVehicleProfileId = async (db: SqlDb, profileId: string): Promise<void> => {
+  const valid = ProfileIdSchema.parse(profileId);
+  await setSetting(db, VEHICLE_PROFILE_KEY, valid);
 };

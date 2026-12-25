@@ -2,7 +2,7 @@ import React from 'react';
 import { Modal, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import { glossaryEntry } from '../core/obd/glossary';
 import type { GlossaryBasis, GlossaryLine } from '../core/obd/glossary';
-import { GP5 } from '../core/vehicles/gp5';
+import { useVehicleProfile } from '../hooks/useVehicleProfile';
 import { M } from '../i18n';
 import { COLORS, FONTS, GUTTER } from '../theme';
 import { Button, text } from './ui';
@@ -21,7 +21,8 @@ const BADGE_COLOR: Readonly<Record<GlossaryBasis, string>> = {
 
 /** Bottom sheet with the plain-words glossary entry for one value. */
 export const GlossarySheet = ({ name, onClose }: GlossarySheetProps): React.JSX.Element => {
-  const entry = name === null ? null : glossaryEntry(name, GP5, M);
+  const { profile } = useVehicleProfile();
+  const entry = name === null ? null : glossaryEntry(name, profile, M);
 
   return (
     <Modal visible={name !== null} animationType="slide" transparent onRequestClose={onClose}>

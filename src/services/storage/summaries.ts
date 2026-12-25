@@ -87,3 +87,8 @@ export const fillSummaries = async (db: SqlDb, profile: VehicleProfile): Promise
   }
   return filled;
 };
+
+/** Clears cached trip summaries and gear-fan prints so they recompute under a newly selected profile. */
+export const clearCachedTripAnalysis = async (db: SqlDb): Promise<void> => {
+  await db.runAsync('UPDATE trips SET summary = NULL, print = NULL');
+};

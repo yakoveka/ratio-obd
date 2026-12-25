@@ -82,6 +82,9 @@ const IDLE_CHECK_MS = 10_000;
 export const RENDER_MS = 250;
 const RATE_WINDOW_S = 10;
 
+/** A fixed profile or a loader that resolves the currently active profile when a session starts. */
+export type ProfileSource = VehicleProfile | (() => VehicleProfile | Promise<VehicleProfile>);
+
 /**
  * A live session reading `profile` over links from `connect`, as a vanilla store.
  *
@@ -89,7 +92,7 @@ const RATE_WINDOW_S = 10;
  */
 export const createLiveSession = (
   connect: (signal?: AbortSignal) => Promise<ClosableLink>,
-  profile: VehicleProfile,
+  profile: ProfileSource,
   {
     retryMs = 3000,
     now = Date.now,
@@ -208,14 +211,14 @@ export const createLiveSession = (
               await setTripInfo(db, tripId, found, await readDiagnostics(l, found));
             };
 
-      const session = async (link: Link): Promise<void> => {
+      const session = async (link: Link, activeProfile: VehicleProfile): Promise<void> => {
         const firstDiscovery = supported === null;
         const rec = trips === undefined ? link : recordingLink(link, onLine);
-        const started = await startSession(rec, profile, supported, discovered);
+        const started = await startSession(rec, activeProfile, supported, discovered);
         if (trips !== undefined) onLine(rawLine(Date.now() / 1000, '!!', probeNote(started)));
         if (firstDiscovery) {
           set({
-            ecus: preferredEcus(started.supported, profile).map(
+            ecus: preferredEcus(started.supported, activeProfile).map(
               (ecu): LiveEcu => ({ ecu, supported: started.supported.get(ecu)?.size ?? 0, values: [] }),
             ),
           });
@@ -233,7 +236,7 @@ export const createLiveSession = (
 
         multiOk ||= started.multiOk;
         countOk ||= started.countOk;
-        await poll(rec, started.supported, profile, onRow, { multiOk, countOk, signal });
+        await poll(rec, started.supported, activeProfile, onRow, { multiOk, countOk, signal });
       };
 
       set({
@@ -266,6 +269,7 @@ export const createLiveSession = (
       };
 
       try {
+        const activeProfile = typeof profile === 'function' ? await profile() : profile;
         await runWithReconnect(
           async (connectSignal?: AbortSignal): Promise<ClosableLink> => {
             set({ status: connectedBefore ? 'reconnecting' : 'connecting' });
@@ -273,7 +277,7 @@ export const createLiveSession = (
             connectedBefore = true;
             return link;
           },
-          session,
+          (link: Link): Promise<void> => session(link, activeProfile),
           {
             retryMs,
             signal,

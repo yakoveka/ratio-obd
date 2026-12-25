@@ -5,10 +5,10 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import type { HealthCheck, HealthStatus } from '../core/analysis/health';
 import { useHealth } from '../hooks/useHealth';
 import { useTrends } from '../hooks/useTrends';
+import { useVehicleProfile } from '../hooks/useVehicleProfile';
 import { HealthTrends } from '../components/HealthTrends';
 import { tripDate } from '../components/tripDate';
 import { Screen, text } from '../components/ui';
-import { GP5 } from '../core/vehicles/gp5';
 import { M } from '../i18n';
 import { COLORS, FONTS, GUTTER } from '../theme';
 
@@ -31,6 +31,7 @@ const Mark = ({ status }: { status: HealthStatus }): React.JSX.Element => (
 );
 
 const HealthScreen = (): React.JSX.Element => {
+  const { profile } = useVehicleProfile();
   const { health, error, refresh } = useHealth();
   const { trends, error: trendsError, refresh: refreshTrends } = useTrends();
   const [dragging, setDragging] = useState(false);
@@ -76,7 +77,7 @@ const HealthScreen = (): React.JSX.Element => {
             )}
             <Text style={styles.footer}>{M.healthScreen.footer}</Text>
             {trendsError !== null && <Text style={text.error}>{trendsError}</Text>}
-            {trends !== null && <HealthTrends trends={trends} profile={GP5} width={chartWidth} onDragging={setDragging} />}
+            {trends !== null && <HealthTrends trends={trends} profile={profile} width={chartWidth} onDragging={setDragging} />}
           </ScrollView>
         </>
       )}

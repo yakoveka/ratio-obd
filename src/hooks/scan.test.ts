@@ -4,7 +4,8 @@
  */
 
 import type { ClosableLink } from '../core/obd/session';
-import { GENERIC } from '../core/vehicles/generic';
+import { GENERIC, type VehicleProfile } from '../core/vehicles/generic';
+import { GP5 } from '../core/vehicles/gp5';
 import { createScanStore } from './scan';
 
 /** The generic car's replies, as in the `runScan` test. */
@@ -27,10 +28,13 @@ const carReplies = (): Map<string, string> =>
 class FakeLink implements ClosableLink {
   /** How many times the scan closed the link. */
   closed = 0;
+  /** Every command sent, in order. */
+  readonly sent: string[] = [];
 
   constructor(private readonly table: ReadonlyMap<string, string>) {}
 
   send = async (cmd: string): Promise<string> => {
+    this.sent.push(cmd);
     const reply = this.table.get(cmd);
     if (reply === undefined) throw new Error(`unexpected command: ${cmd}`);
     return reply;
@@ -107,5 +111,45 @@ describe('createScanStore', () => {
     expect(calls).toBe(1);
     expect(store.getState().status).toBe('done');
     expect(link.closed).toBe(1);
+  });
+
+  it('uses the latest active profile on each scan when given a profile loader', async () => {
+    const gp5Replies = new Map<string, string>([
+      ...['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATSP7', 'ATAT1', 'ATSHDB33F1'].map(
+        (cmd: string): [string, string] => [cmd, 'OK\r\r'],
+      ),
+      ['0100', '18DAF10E06410088180000\r\r'],
+      ['0101', '18DAF10E06410100070000\r\r'],
+      ['03', '18DAF10E024300\r\r'],
+      ['07', '18DAF10E024700\r\r'],
+      ['0A', '18DAF10E024A00\r\r'],
+      ['020200', 'NO DATA\r\r'],
+      ['0600', 'NO DATA\r\r'],
+      ['0900', 'NO DATA\r\r'],
+      ['0105', '18DAF10E03410561\r\r'],
+    ]);
+    let active: VehicleProfile = GENERIC;
+    const links: FakeLink[] = [];
+    const store = createScanStore(
+      async (): Promise<ClosableLink> => {
+        const link = new FakeLink(active.id === 'generic' ? carReplies() : gp5Replies);
+        links.push(link);
+        return link;
+      },
+      async (): Promise<VehicleProfile> => active,
+    );
+
+    await store.getState().run();
+    expect(store.getState().status).toBe('done');
+    expect(store.getState().result?.ecus).toEqual(['7E8']);
+    expect(links[0]?.sent).toContain('ATSP0');
+    expect(links[0]?.sent).not.toContain('ATSHDB33F1');
+
+    active = GP5;
+    await store.getState().run();
+    expect(store.getState().status).toBe('done');
+    expect(store.getState().result?.ecus).toEqual(['0E']);
+    expect(links[1]?.sent).toContain('ATSP7');
+    expect(links[1]?.sent).toContain('ATSHDB33F1');
   });
 });

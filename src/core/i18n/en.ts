@@ -84,6 +84,8 @@ export const EN = {
     noAdapter: 'No adapter selected',
     changeAdapter: 'Change',
     chooseAdapter: 'Choose adapter',
+    vehicle: (name: string): string => `Vehicle: ${name}`,
+    changeVehicle: 'Change',
     supported: (count: number): string => `${count} supported values`,
     readAbove: 'Every value it supports is read from the ECU above',
   },
@@ -96,6 +98,15 @@ export const EN = {
     empty: 'No Bluetooth devices found. Check that the adapter is plugged in and ignition is on.',
     obdBadge: 'OBD-II',
     signal: (dbm: string): string => `${dbm} dBm`,
+    close: 'Close',
+  },
+
+  vehiclePicker: {
+    title: 'Choose vehicle profile',
+    subtitle: 'Auto-detect works for any OBD-II car. A tuned profile adds measured gears, ranges, and baselines.',
+    genericBadge: 'Any OBD-II car',
+    tunedBadge: 'Tuned profile',
+    busyHint: 'Disconnect and wait for any scan to finish before switching.',
     close: 'Close',
   },
 

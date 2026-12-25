@@ -10,6 +10,7 @@ import { toFault, type Fault } from '../core/obd/fault';
 import { runScan, type ScanResult } from '../core/obd/scan';
 import type { ClosableLink } from '../core/obd/session';
 import type { VehicleProfile } from '../core/vehicles/generic';
+import type { ProfileSource } from './liveSession';
 
 /** Where the scan is. */
 export type ScanStatus = 'idle' | 'scanning' | 'done' | 'error';
@@ -31,7 +32,7 @@ export interface ScanState {
  */
 export const createScanStore = (
   connect: () => Promise<ClosableLink>,
-  profile: VehicleProfile,
+  profile: ProfileSource,
   now?: () => Date,
 ): StoreApi<ScanState> =>
   createStore<ScanState>()((set, get) => {
@@ -41,8 +42,9 @@ export const createScanStore = (
       set({ status: 'scanning', result: null, error: null });
       let link: ClosableLink | null = null;
       try {
+        const activeProfile = typeof profile === 'function' ? await profile() : profile;
         link = await connect();
-        const result = await runScan(link, profile, now);
+        const result = await runScan(link, activeProfile, now);
         set({ status: 'done', result });
       } catch (e: unknown) {
         set({ status: 'error', error: toFault(e) });

@@ -150,6 +150,8 @@ export const RU: Messages = {
     noAdapter: 'Адаптер не выбран',
     changeAdapter: 'Сменить',
     chooseAdapter: 'Выбрать адаптер',
+    vehicle: (name: string): string => `Машина: ${name}`,
+    changeVehicle: 'Сменить',
     supported,
     readAbove: 'Все его значения читаются из ЭБУ выше',
   },
@@ -162,6 +164,16 @@ export const RU: Messages = {
     empty: 'Устройства Bluetooth не найдены. Проверьте, что адаптер вставлен и зажигание включено.',
     obdBadge: 'Адаптер OBD-II',
     signal: (dbm: string): string => `${dbm} дБм`,
+    close: 'Закрыть',
+  },
+
+  vehiclePicker: {
+    title: 'Выбор профиля машины',
+    subtitle:
+      'Автоопределение подходит для любой машины с OBD-II. Настроенный профиль добавляет измеренные передачи, диапазоны и эталоны.',
+    genericBadge: 'Любая машина OBD-II',
+    tunedBadge: 'Настроенный профиль',
+    busyHint: 'Отключитесь и дождитесь окончания скана, чтобы сменить профиль.',
     close: 'Закрыть',
   },
 

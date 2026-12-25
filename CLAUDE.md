@@ -21,7 +21,7 @@ npx expo run:android         # Build and install on Android
   - `src/core/obd/` — PID registry, diagnostics (Modes 01/02/03/06/07/0A), Mode 09 vehicle info, session init/probes, tiered polling scheduler, scan runner, glossary, error codes.
   - `src/core/analysis/` — Trip summaries, gear inference, gear fan geometry, trip prints, timelines, health checks, cross-trip trends.
   - `src/core/report/` — Scan report sections and standalone HTML renderer.
-  - `src/core/vehicles/` — `generic.ts` (`VehicleProfile` + `GENERIC`) and tuned model profiles (e.g. `gp5.ts`).
+  - `src/core/vehicles/` — `generic.ts` (`VehicleProfile` + `GENERIC`), tuned model profiles (e.g. `gp5.ts`), and `registry.ts` (central profile registry + default fallback).
   - `src/core/i18n/` — Typed English (`en.ts`, `glossary.en.ts`) and Russian (`ru.ts`, `glossary.ru.ts`) texts + custom number/plural formatters.
 - `src/services/` — Native edges only (BLE transport, SQLite database + migrations, trip lifecycle, trip/scan export).
 - `src/hooks/` — Zustand stores bridging `services/` to React screens.

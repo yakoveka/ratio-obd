@@ -9,7 +9,9 @@ import {
   deleteSetting,
   getSetting,
   loadSavedAdapter,
+  loadSavedVehicleProfileId,
   saveAdapter,
+  saveVehicleProfileId,
   setSetting,
 } from './Settings';
 
@@ -54,5 +56,27 @@ describe('saved adapter persistence', () => {
     expect(await loadSavedAdapter(db)).toBeNull();
     await setSetting(db, 'ble_adapter', JSON.stringify({ id: '', name: 'Bad' }));
     expect(await loadSavedAdapter(db)).toBeNull();
+  });
+});
+
+describe('saved vehicle profile persistence', () => {
+  it('returns null when no vehicle profile is saved', async () => {
+    const db = await openDb();
+    expect(await loadSavedVehicleProfileId(db)).toBeNull();
+  });
+
+  it('round-trips and overwrites the saved vehicle profile id', async () => {
+    const db = await openDb();
+    await saveVehicleProfileId(db, 'gp5');
+    expect(await loadSavedVehicleProfileId(db)).toBe('gp5');
+    await saveVehicleProfileId(db, 'generic');
+    expect(await loadSavedVehicleProfileId(db)).toBe('generic');
+  });
+
+  it('returns null for an empty stored value and rejects saving an empty id', async () => {
+    const db = await openDb();
+    await setSetting(db, 'vehicle_profile', '');
+    expect(await loadSavedVehicleProfileId(db)).toBeNull();
+    await expect(saveVehicleProfileId(db, '')).rejects.toThrow();
   });
 });
