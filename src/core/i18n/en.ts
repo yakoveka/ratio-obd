@@ -315,14 +315,14 @@ export const EN = {
     },
     distance: {
       label: 'Distance since codes cleared',
+      source: 'Previous trips on this device',
       notRead: 'Distance since codes cleared was not read',
       value: (ecu: string, distance: string): string => `${ecu} ${distance}`,
-      noBaseline: (values: string): string => `${values}; no recorded count for this car to compare`,
-      lower: (values: string, recorded: string, unit: string): string =>
-        `${values}; lower than recorded (${recorded} ${unit}): codes were cleared or the computer updated since`,
-      ok: (values: string, recorded: string, unit: string): string => `${values} (recorded: ${recorded} ${unit})`,
-      notPolled: (ecus: readonly string[]): string =>
-        `. ${ecus.join(', ')} ${ecus.length === 1 ? 'is' : 'are'} not polled on trips; the Scan tab reads every ECU`,
+      noBaseline: (values: string): string => `${values}; no earlier trip to compare yet`,
+      lower: (values: string, previous: string, unit: string): string =>
+        `${values}; lower than previous high (${previous} ${unit}): codes were cleared or the computer updated since`,
+      ok: (values: string, previous: string, unit: string): string =>
+        `${values} (previous high: ${previous} ${unit})`,
     },
   },
 

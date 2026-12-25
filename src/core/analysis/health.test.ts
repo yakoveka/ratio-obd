@@ -301,60 +301,103 @@ describe('misfire', () => {
 });
 
 describe('distance', () => {
-  const WITH_DISTANCE = {
-    ...GP5,
-    health: {
-      ...GP5.health,
-      distanceSinceClear: { km: { '0E': 1000, '05': 2500 }, source: 'test baseline' },
-    },
-  };
-
-  it('is green at 1200 km on the engine computer', () => {
-    const check = of('distance', { rows: series('distance_since_clear', [1180, 1200]), diagnostics: null }, WITH_DISTANCE);
-    expect(check.status).toBe('green');
-    expect(check.line).toContain('0E 1200 km');
+  it('is unknown when distance since codes cleared was not read', () => {
+    const check = of('distance', { rows: [], diagnostics: null, priorDistanceSinceClear: { '0E': 1000 } }, GENERIC);
+    expect(check.status).toBe('unknown');
+    expect(check.source).toBe('');
   });
 
-  it('names a recorded ECU the trip did not poll', () => {
-    const check = of('distance', { rows: series('distance_since_clear', [1200]), diagnostics: null }, WITH_DISTANCE);
-    expect(check.status).toBe('green');
-    expect(check.line).toBe(
-      '0E 1200 km (recorded: 0E 1000, 05 2500 km). 05 is not polled on trips; the Scan tab reads every ECU',
-    );
-  });
-
-  it('watches a count below the recorded one, as after clearing codes', () => {
-    const check = of('distance', { rows: series('distance_since_clear', [100, 120]), diagnostics: null }, WITH_DISTANCE);
-    expect(check.status).toBe('watch');
-  });
-
-  it('is unknown on a profile without recorded counts', () => {
+  it('is unknown on a first trip with no prior history on both GENERIC and GP5', () => {
     const input: HealthInput = { rows: series('distance_since_clear', [1200]), diagnostics: null };
-    expect(of('distance', input, GENERIC).status).toBe('unknown');
-    expect(of('distance', input, GP5).status).toBe('unknown');
+    for (const profile of [GENERIC, GP5]) {
+      const check = of('distance', input, profile);
+      expect(check.status).toBe('unknown');
+      expect(check.line).toContain('0E 1200 km');
+      expect(check.source).toBe('');
+    }
+  });
+
+  it('is unknown when prior history only covers a different ECU', () => {
+    const check = of(
+      'distance',
+      { rows: series('distance_since_clear', [1200], '0E'), diagnostics: null, priorDistanceSinceClear: { '05': 2500 } },
+      GENERIC,
+    );
+    expect(check.status).toBe('unknown');
+    expect(check.source).toBe('');
+  });
+
+  it('is green when distance increases or stays equal on both GENERIC and GP5', () => {
+    for (const profile of [GENERIC, GP5]) {
+      const higher = of(
+        'distance',
+        {
+          rows: series('distance_since_clear', [1180, 1200]),
+          diagnostics: null,
+          priorDistanceSinceClear: { '0E': 1000 },
+        },
+        profile,
+      );
+      expect(higher.status).toBe('green');
+      expect(higher.line).toBe('0E 1200 km (previous high: 0E 1000 km)');
+      expect(higher.source).toBe('Previous trips on this device');
+
+      const equal = of(
+        'distance',
+        {
+          rows: series('distance_since_clear', [1000]),
+          diagnostics: null,
+          priorDistanceSinceClear: { '0E': 1000 },
+        },
+        profile,
+      );
+      expect(equal.status).toBe('green');
+    }
+  });
+
+  it('watches when any ECU drops below its prior highest count', () => {
+    const dropped = of(
+      'distance',
+      {
+        rows: series('distance_since_clear', [100, 120]),
+        diagnostics: null,
+        priorDistanceSinceClear: { '0E': 1000 },
+      },
+      GENERIC,
+    );
+    expect(dropped.status).toBe('watch');
+    expect(dropped.line).toContain('0E 120 km');
+    expect(dropped.line).toContain('0E 1000 km');
+    expect(dropped.source).toBe('Previous trips on this device');
+
+    const mixed = of(
+      'distance',
+      {
+        rows: [...series('distance_since_clear', [1300], '0E'), ...series('distance_since_clear', [50], '05')],
+        diagnostics: null,
+        priorDistanceSinceClear: { '0E': 1200, '05': 2500 },
+      },
+      GP5,
+    );
+    expect(mixed.status).toBe('watch');
+    expect(mixed.line).toContain('05 2500 km');
   });
 });
 
 describe('healthChecks in imperial units', () => {
   it('converts coolant, warm-up, and distance lines to °F and miles without changing verdicts', () => {
-    const profile = {
-      ...GP5,
-      health: {
-        ...GP5.health,
-        distanceSinceClear: { km: { '0E': 1000 }, source: 'test baseline' },
-      },
-    };
     const input: HealthInput = {
       rows: [...coldStart(400), ...series('distance_since_clear', [1200])],
       diagnostics: null,
+      priorDistanceSinceClear: { '0E': 1000 },
     };
-    const checks = healthChecks(input, profile, EN, 'imperial');
+    const checks = healthChecks(input, GP5, EN, 'imperial');
     const byId = (id: HealthCheckId): HealthCheck | undefined => checks.find((c) => c.id === id);
     expect(byId('warmup')?.status).toBe('green');
     expect(byId('warmup')?.line).toContain('176 °F');
     expect(byId('coolant')?.status).toBe('green');
     expect(byId('coolant')?.line).toBe('Peak 176 °F (this car runs 163–185 °F warm)');
     expect(byId('distance')?.status).toBe('green');
-    expect(byId('distance')?.line).toBe('0E 746 mi (recorded: 0E 621 mi)');
+    expect(byId('distance')?.line).toBe('0E 746 mi (previous high: 0E 621 mi)');
   });
 });

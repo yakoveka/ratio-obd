@@ -70,8 +70,6 @@ export interface HealthBaselines {
   chargingV: Baseline | null;
   /** Highest Mode 06 last-cycle misfire count seen on any cylinder. */
   misfireLastCycleMax: Baseline | null;
-  /** Distance since codes cleared per ECU address when it was recorded, km. */
-  distanceSinceClear: { km: Readonly<Record<string, number>>; source: string } | null;
 }
 
 /** What the core needs to know about one car model. */
@@ -109,5 +107,5 @@ export const GENERIC: VehicleProfile = {
   ranges: {},
   plausibleMax: {},
   notes: {},
-  health: { warmup: null, chargingV: null, misfireLastCycleMax: null, distanceSinceClear: null },
+  health: { warmup: null, chargingV: null, misfireLastCycleMax: null },
 };

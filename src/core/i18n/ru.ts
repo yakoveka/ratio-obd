@@ -389,14 +389,14 @@ export const RU: Messages = {
     },
     distance: {
       label: 'Пробег после сброса ошибок',
+      source: 'Предыдущие поездки на этом устройстве',
       notRead: 'Пробег после сброса ошибок не прочитан',
       value: (ecu: string, distance: string): string => `${ecu} ${distance}`,
-      noBaseline: (values: string): string => `${values}; для этой машины нет записанного значения для сравнения`,
-      lower: (values: string, recorded: string, unit: string): string =>
-        `${values}; меньше записанного (${recorded} ${unit}): с тех пор ошибки сбросили или блок управления обновили`,
-      ok: (values: string, recorded: string, unit: string): string => `${values} (записано: ${recorded} ${unit})`,
-      notPolled: (ecus: readonly string[]): string =>
-        `. ЭБУ ${ecus.join(', ')} в поездках не ${ecus.length === 1 ? 'опрашивается' : 'опрашиваются'}; вкладка «Скан» читает все блоки управления`,
+      noBaseline: (values: string): string => `${values}; нет более ранних поездок для сравнения`,
+      lower: (values: string, previous: string, unit: string): string =>
+        `${values}; меньше предыдущего максимума (${previous} ${unit}): с тех пор ошибки сбросили или блок управления обновили`,
+      ok: (values: string, previous: string, unit: string): string =>
+        `${values} (предыдущий максимум: ${previous} ${unit})`,
     },
   },
 

@@ -54,6 +54,23 @@ interface LatestTripRow {
 const parseDiagnostics = (text: string | null): Diagnostics | null =>
   text === null ? null : DiagnosticsSchema.parse(JSON.parse(text) as unknown);
 
+/** Highest `distance_since_clear` per ECU across earlier ended trips (excluding `tripId`). */
+const priorDistanceSinceClear = async (db: SqlDb, tripId: string): Promise<Record<string, number>> => {
+  const priorRows = await db.getAllAsync<{ ecu: string; maxKm: number }>(
+    `SELECT COALESCE(r.ecu, '?') AS ecu, MAX(r.value) AS maxKm
+     FROM readings r
+     INNER JOIN trips t ON t.id = r.trip_id
+     WHERE t.ended_at IS NOT NULL
+       AND t.id != ?
+       AND r.name = 'distance_since_clear'
+     GROUP BY COALESCE(r.ecu, '?')`,
+    [tripId],
+  );
+  const out: Record<string, number> = {};
+  for (const row of priorRows) out[row.ecu] = row.maxKm;
+  return out;
+};
+
 /** The health checks of the newest ended trip, or `null` when no trip has ended yet. */
 export const latestTripHealth = async (
   db: SqlDb,
@@ -65,12 +82,16 @@ export const latestTripHealth = async (
     'SELECT id, started_at AS startedAt, diagnostics FROM trips WHERE ended_at IS NOT NULL ORDER BY started_at DESC LIMIT 1',
   );
   if (trip === null) return null;
-  const rows = await db.getAllAsync<SummaryRow>(
-    'SELECT t, ecu, name, value FROM readings WHERE trip_id = ? ORDER BY rowid',
-    [trip.id],
-  );
+  const [rows, prior] = await Promise.all([
+    db.getAllAsync<SummaryRow>('SELECT t, ecu, name, value FROM readings WHERE trip_id = ? ORDER BY rowid', [trip.id]),
+    priorDistanceSinceClear(db, trip.id),
+  ]);
   const diagnostics = parseDiagnostics(trip.diagnostics);
-  return { tripId: trip.id, startedAt: trip.startedAt, checks: healthChecks({ rows, diagnostics }, profile, m, units) };
+  return {
+    tripId: trip.id,
+    startedAt: trip.startedAt,
+    checks: healthChecks({ rows, diagnostics, priorDistanceSinceClear: prior }, profile, m, units),
+  };
 };
 
 /** The columns {@link loadTrends} reads: never the readings, only what is stored per trip. */

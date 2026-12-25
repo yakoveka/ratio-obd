@@ -293,6 +293,5 @@ export const GP5: VehicleProfile = {
       value: 4,
       source: `${REFERENCE}: Mode 06 A2–A5 last-cycle counts (SAE J1979 reading)`,
     },
-    distanceSinceClear: null,
   },
 };

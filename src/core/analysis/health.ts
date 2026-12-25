@@ -47,10 +47,12 @@ export interface HealthCheck {
   source: string;
 }
 
-/** What one trip offers the checks: its readings in row order and its stored diagnostics. */
+/** What one trip offers the checks: its readings in row order, its stored diagnostics, and optional prior baselines. */
 export interface HealthInput {
   rows: readonly SummaryRow[];
   diagnostics: Diagnostics | null;
+  /** Highest `distance_since_clear` seen per ECU in earlier ended trips, km. */
+  priorDistanceSinceClear?: Readonly<Record<string, number>> | null;
 }
 
 /** Long-term fuel trim this car stays within, %: the general OBD-II rule of thumb. */
@@ -444,16 +446,15 @@ const misfireCheck = (diagnostics: Diagnostics | null, profile: VehicleProfile, 
   return { id: 'misfire', label, status, basis: 'measured', line, source: baseline.source };
 };
 
-/** Distance since codes cleared per ECU against the counts recorded on this car. */
+/** Distance since codes cleared per ECU against the highest value seen in earlier trips on this device. */
 const distanceCheck = (
   rows: readonly SummaryRow[],
-  profile: VehicleProfile,
+  prior: Readonly<Record<string, number>> | null | undefined,
   m: Messages,
   units: UnitSystem,
 ): HealthCheck => {
   const t = m.health.distance;
   const { label } = t;
-  const baseline = profile.health.distanceSinceClear;
   const perEcu = new Map<string, number>();
   for (const row of rows) {
     if (row.name !== 'distance_since_clear') continue;
@@ -465,31 +466,21 @@ const distanceCheck = (
     .map(([ecu, km]: [string, number]): string => t.value(ecu, formatDistance(km, units, m, 0)))
     .join(', ');
   if (perEcu.size === 0) {
-    return {
-      id: 'distance',
-      label,
-      status: 'unknown',
-      basis: 'measured',
-      line: t.notRead,
-      source: baseline === null ? '' : baseline.source,
-    };
+    return { id: 'distance', label, status: 'unknown', basis: 'measured', line: t.notRead, source: '' };
   }
-  if (baseline === null) {
-    return {
-      id: 'distance',
-      label,
-      status: 'unknown',
-      basis: 'measured',
-      line: t.noBaseline(values),
-      source: '',
-    };
+  const compared: [string, number, number][] = [];
+  for (const [ecu, km] of perEcu) {
+    const previous = prior?.[ecu];
+    if (previous !== undefined) compared.push([ecu, km, previous]);
+  }
+  if (compared.length === 0) {
+    return { id: 'distance', label, status: 'unknown', basis: 'measured', line: t.noBaseline(values), source: '' };
   }
   const unitLabel = m.unit(distanceUnit(units));
   const below: string[] = [];
-  for (const [ecu, km] of perEcu) {
-    const recorded = baseline.km[ecu];
-    if (recorded !== undefined && km < recorded) {
-      below.push(`${ecu} ${m.num.fixed(Math.round(convertDistance(recorded, units)), 0)}`);
+  for (const [ecu, km, previous] of compared) {
+    if (km < previous) {
+      below.push(`${ecu} ${m.num.fixed(Math.round(convertDistance(previous, units)), 0)}`);
     }
   }
   if (below.length > 0) {
@@ -499,22 +490,19 @@ const distanceCheck = (
       status: 'watch',
       basis: 'measured',
       line: t.lower(values, below.join(', '), unitLabel),
-      source: baseline.source,
+      source: t.source,
     };
   }
-  const recorded = Object.entries(baseline.km)
-    .map(([ecu, km]): string => `${ecu} ${m.num.fixed(Math.round(convertDistance(km, units)), 0)}`)
+  const previousList = compared
+    .map(([ecu, , previous]): string => `${ecu} ${m.num.fixed(Math.round(convertDistance(previous, units)), 0)}`)
     .join(', ');
-  // Polling reads each PID from one ECU, so an ECU whose PIDs another one also has never shows here.
-  const unpolled = Object.keys(baseline.km).filter((ecu: string): boolean => !perEcu.has(ecu));
-  const absent = unpolled.length === 0 ? '' : t.notPolled(unpolled);
   return {
     id: 'distance',
     label,
     status: 'green',
     basis: 'measured',
-    line: `${t.ok(values, recorded, unitLabel)}${absent}`,
-    source: baseline.source,
+    line: t.ok(values, previousList, unitLabel),
+    source: t.source,
   };
 };
 
@@ -535,6 +523,6 @@ export const healthChecks = (
     coolantCheck(input.rows, profile, m, units),
     voltageCheck(input.rows, profile, m),
     misfireCheck(input.diagnostics, profile, m),
-    distanceCheck(input.rows, profile, m, units),
+    distanceCheck(input.rows, input.priorDistanceSinceClear, m, units),
   ];
 };

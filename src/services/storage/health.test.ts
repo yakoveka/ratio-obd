@@ -9,17 +9,19 @@ import type { SummaryRow } from '../../core/analysis/summary';
 import type { TrendPoint } from '../../core/analysis/trends';
 import { EN } from '../../core/i18n/en';
 import type { Diagnostics } from '../../core/obd/diagnostics';
+import { GENERIC } from '../../core/vehicles/generic';
 import { GP5 } from '../../core/vehicles/gp5';
 import { openNodeDb } from '../../../test/nodeSqlite';
 import { createTrip, endTrip, migrate, setTripInfo, type SqlDb } from './Database';
 import { latestTripHealth, loadTrends } from './health';
 
 const OLD = '2c1f0c9e-1a4b-4f7d-9c2e-0b3a5d6e7f80';
+const MID = '5e2a1d3c-9b8f-4a6e-8d1c-2f3a4b5c6d7e';
 const NEW = '8f14e45f-ceea-467f-aab9-9b1c1e2b7c31';
 const OPEN = '4d5e6f70-8192-4a3b-8c4d-5e6f708192a3';
 
 /** Rows for one PID: `values` from `tStart`, one second apart. */
-const series = (name: string, values: readonly number[], ecu = '0E', tStart = 0): SummaryRow[] =>
+const series = (name: string, values: readonly number[], ecu: string | null = '0E', tStart = 0): SummaryRow[] =>
   values.map((value: number, i: number): SummaryRow => ({ t: tStart + i, ecu, name, value }));
 
 const insertRows = async (db: SqlDb, tripId: string, rows: readonly SummaryRow[]): Promise<void> => {
@@ -78,6 +80,88 @@ describe('latestTripHealth', () => {
     await endTrip(db, NEW, '2026-11-17T09:10:00.000Z');
 
     await expect(latestTripHealth(db, GP5, EN)).rejects.toThrow();
+  });
+
+  it('reports distance as unknown on the first ended trip with no prior history', async () => {
+    const db = await openDb();
+    await createTrip(db, NEW, '2026-11-17T09:00:00.000Z');
+    await insertRows(db, NEW, series('distance_since_clear', [1000, 1020]));
+    await endTrip(db, NEW, '2026-11-17T09:20:00.000Z');
+
+    for (const profile of [GENERIC, GP5]) {
+      const health = await latestTripHealth(db, profile, EN);
+      const distance = health?.checks.find((check): boolean => check.id === 'distance');
+      expect(distance?.status).toBe('unknown');
+      expect(distance?.line).toContain('0E 1020 km');
+    }
+  });
+
+  it('reports distance as green when equal or higher than earlier ended trips on GENERIC and GP5', async () => {
+    const db = await openDb();
+    await createTrip(db, OLD, '2026-11-16T09:00:00.000Z');
+    await insertRows(db, OLD, series('distance_since_clear', [1000, 1050]));
+    await endTrip(db, OLD, '2026-11-16T09:20:00.000Z');
+
+    await createTrip(db, NEW, '2026-11-17T09:00:00.000Z');
+    await insertRows(db, NEW, series('distance_since_clear', [1050]));
+    await endTrip(db, NEW, '2026-11-17T09:20:00.000Z');
+
+    for (const profile of [GENERIC, GP5]) {
+      const health = await latestTripHealth(db, profile, EN);
+      const distance = health?.checks.find((check): boolean => check.id === 'distance');
+      expect(distance?.status).toBe('green');
+      expect(distance?.line).toBe('0E 1050 km (previous high: 0E 1050 km)');
+    }
+  });
+
+  it('compares against the highest value across all earlier ended trips and ignores open trips', async () => {
+    const db = await openDb();
+    await createTrip(db, OLD, '2026-11-15T09:00:00.000Z');
+    await insertRows(db, OLD, series('distance_since_clear', [1500]));
+    await endTrip(db, OLD, '2026-11-15T09:20:00.000Z');
+
+    await createTrip(db, MID, '2026-11-16T09:00:00.000Z');
+    await insertRows(db, MID, series('distance_since_clear', [1200]));
+    await endTrip(db, MID, '2026-11-16T09:20:00.000Z');
+
+    await createTrip(db, NEW, '2026-11-17T09:00:00.000Z');
+    await insertRows(db, NEW, series('distance_since_clear', [1300]));
+    await endTrip(db, NEW, '2026-11-17T09:20:00.000Z');
+
+    // An open trip with a huge value must not affect prior maximums.
+    await createTrip(db, OPEN, '2026-11-18T09:00:00.000Z');
+    await insertRows(db, OPEN, series('distance_since_clear', [9999]));
+
+    const health = await latestTripHealth(db, GENERIC, EN);
+    const distance = health?.checks.find((check): boolean => check.id === 'distance');
+    expect(distance?.status).toBe('watch');
+    expect(distance?.line).toContain('0E 1500 km');
+    expect(distance?.line).not.toContain('9999');
+  });
+
+  it('tracks multiple ECUs independently and coalesces null ECU to ?', async () => {
+    const db = await openDb();
+    await createTrip(db, OLD, '2026-11-16T09:00:00.000Z');
+    await insertRows(db, OLD, [
+      ...series('distance_since_clear', [1000], '0E'),
+      ...series('distance_since_clear', [2500], '05'),
+      ...series('distance_since_clear', [400], null),
+    ]);
+    await endTrip(db, OLD, '2026-11-16T09:20:00.000Z');
+
+    await createTrip(db, NEW, '2026-11-17T09:00:00.000Z');
+    await insertRows(db, NEW, [
+      ...series('distance_since_clear', [1100], '0E'),
+      ...series('distance_since_clear', [50], '05'),
+      ...series('distance_since_clear', [420], null),
+    ]);
+    await endTrip(db, NEW, '2026-11-17T09:20:00.000Z');
+
+    const health = await latestTripHealth(db, GP5, EN);
+    const distance = health?.checks.find((check): boolean => check.id === 'distance');
+    expect(distance?.status).toBe('watch');
+    expect(distance?.line).toContain('05 2500 km');
+    expect(distance?.line).not.toContain('0E 1000');
   });
 });
 

@@ -59,6 +59,9 @@ export const MIGRATIONS: readonly string[] = [
     value TEXT NOT NULL
   );
   `,
+  `
+  CREATE INDEX readings_distance_since_clear ON readings (trip_id, ecu, value) WHERE name = 'distance_since_clear';
+  `,
 ];
 
 /**
