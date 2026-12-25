@@ -1,0 +1,129 @@
+{
+  "0E": {
+    "stored": [],
+    "pending": [],
+    "permanent": [],
+    "mil": false,
+    "dtc_count": 0,
+    "ignition": "spark",
+    "readiness": {
+      "misfire": {
+        "available": true,
+        "complete": true
+      },
+      "fuel_system": {
+        "available": true,
+        "complete": true
+      },
+      "components": {
+        "available": true,
+        "complete": true
+      },
+      "catalyst": {
+        "available": true,
+        "complete": true
+      },
+      "heated_catalyst": {
+        "available": false,
+        "complete": true
+      },
+      "evap": {
+        "available": false,
+        "complete": true
+      },
+      "secondary_air": {
+        "available": false,
+        "complete": true
+      },
+      "ac_refrigerant": {
+        "available": false,
+        "complete": true
+      },
+      "o2_sensor": {
+        "available": true,
+        "complete": true
+      },
+      "o2_heater": {
+        "available": true,
+        "complete": true
+      },
+      "egr": {
+        "available": true,
+        "complete": true
+      }
+    },
+    "freeze_frame": {
+      "dtc": null,
+      "values": {}
+    },
+    "mode06": {
+      "01": "46018011006E000003840187140025000000C001848DFE96FDD4FF8001850108FC003BFFFF",
+      "02": "46029A0B034C000004F6029C0B034C0032FFFF029D0B0030000001F9",
+      "21": "4621A10B000000000BB8",
+      "31": "4631D032004D0000052431D1320FAE00C1FFFF",
+      "35": "4635D41C0230000008E835D99CFF2EFC1803E8",
+      "A2": "46A20B2400000000FFFFA20C2400020000FFFF",
+      "A3": "46A30B2400030000FFFFA30C2400030000FFFF",
+      "A4": "46A40B2400030000FFFFA40C2400040000FFFF",
+      "A5": "46A50B2400000000FFFFA50C2400000000FFFF"
+    }
+  },
+  "05": {
+    "stored": [],
+    "pending": [],
+    "permanent": [],
+    "mil": false,
+    "dtc_count": 0,
+    "ignition": "spark",
+    "readiness": {
+      "misfire": {
+        "available": false,
+        "complete": true
+      },
+      "fuel_system": {
+        "available": false,
+        "complete": true
+      },
+      "components": {
+        "available": true,
+        "complete": true
+      },
+      "catalyst": {
+        "available": false,
+        "complete": true
+      },
+      "heated_catalyst": {
+        "available": false,
+        "complete": true
+      },
+      "evap": {
+        "available": false,
+        "complete": true
+      },
+      "secondary_air": {
+        "available": false,
+        "complete": true
+      },
+      "ac_refrigerant": {
+        "available": false,
+        "complete": true
+      },
+      "o2_sensor": {
+        "available": false,
+        "complete": true
+      },
+      "o2_heater": {
+        "available": false,
+        "complete": true
+      },
+      "egr": {
+        "available": false,
+        "complete": true
+      }
+    },
+    "freeze_frame": {
+      "dtc": null,
+      "values": {}
+    }
+  }
+}

@@ -1,0 +1,111 @@
+/**
+ * The scan store against a generic 11-bit car: a finished scan, a dongle that never opens, a car that never answers and
+ * a second tap while the first scan runs.
+ */
+
+import type { ClosableLink } from '../core/obd/session';
+import { GENERIC } from '../core/vehicles/generic';
+import { createScanStore } from './scan';
+
+/** The generic car's replies, as in the `runScan` test. */
+const carReplies = (): Map<string, string> =>
+  new Map<string, string>([
+    ...['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATSP0', 'ATAT1'].map(
+      (cmd: string): [string, string] => [cmd, 'OK\r\r'],
+    ),
+    ['0100', '7E806410088180000\r\r'],
+    ['0101', '7E806410100070000\r\r'],
+    ['03', '7E8024300\r\r'],
+    ['07', '7E8024700\r\r'],
+    ['0A', '7E8024A00\r\r'],
+    ['020200', 'NO DATA\r\r'],
+    ['0600', 'NO DATA\r\r'],
+    ['0900', 'NO DATA\r\r'],
+    ['0105', '7E803410561\r\r'],
+  ]);
+
+class FakeLink implements ClosableLink {
+  /** How many times the scan closed the link. */
+  closed = 0;
+
+  constructor(private readonly table: ReadonlyMap<string, string>) {}
+
+  send = async (cmd: string): Promise<string> => {
+    const reply = this.table.get(cmd);
+    if (reply === undefined) throw new Error(`unexpected command: ${cmd}`);
+    return reply;
+  };
+
+  close = async (): Promise<void> => {
+    this.closed += 1;
+  };
+}
+
+describe('createScanStore', () => {
+  it('finishes with the scan result and closes the link once', async () => {
+    const link = new FakeLink(carReplies());
+    const store = createScanStore(async (): Promise<ClosableLink> => link, GENERIC);
+
+    await store.getState().run();
+
+    expect(store.getState().status).toBe('done');
+    expect(store.getState().result?.ecus).toEqual(['7E8']);
+    expect(store.getState().error).toBeNull();
+    expect(link.closed).toBe(1);
+  });
+
+  it('keeps the message when the dongle does not open', async () => {
+    let calls = 0;
+    const store = createScanStore(async (): Promise<ClosableLink> => {
+      calls += 1;
+      throw new Error('no dongle');
+    }, GENERIC);
+
+    await store.getState().run();
+
+    expect(calls).toBe(1);
+    expect(store.getState().status).toBe('error');
+    expect(store.getState().error).toEqual({ code: 'unknown', detail: 'no dongle' });
+  });
+
+  it('fails with the discovery error and still closes the link', async () => {
+    const table = new Map<string, string>([
+      ...['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATSP0', 'ATAT1'].map(
+        (cmd: string): [string, string] => [cmd, 'OK\r\r'],
+      ),
+      ['0100', 'NO DATA\r\r'],
+    ]);
+    const link = new FakeLink(table);
+    const store = createScanStore(async (): Promise<ClosableLink> => link, GENERIC);
+
+    await store.getState().run();
+
+    expect(store.getState().status).toBe('error');
+    expect(store.getState().error).toEqual({ code: 'no-ecu' });
+    expect(link.closed).toBe(1);
+  });
+
+  it('does not connect again while a scan runs', async () => {
+    let calls = 0;
+    let release: (link: ClosableLink) => void = (): void => undefined;
+    const opened = new Promise<ClosableLink>((resolve: (link: ClosableLink) => void): void => {
+      release = resolve;
+    });
+    const link = new FakeLink(carReplies());
+    const store = createScanStore((): Promise<ClosableLink> => {
+      calls += 1;
+      return opened;
+    }, GENERIC);
+
+    const first = store.getState().run();
+    const second = store.getState().run();
+    expect(calls).toBe(1);
+
+    release(link);
+    await Promise.all([first, second]);
+
+    expect(calls).toBe(1);
+    expect(store.getState().status).toBe('done');
+    expect(link.closed).toBe(1);
+  });
+});

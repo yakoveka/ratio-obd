@@ -1,0 +1,73 @@
+{
+  "expo": {
+    "name": "Ratio OBD",
+    "slug": "ratio-obd",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.yakoveka.ratioobd",
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true,
+        "NSBluetoothAlwaysUsageDescription": "Required to connect to the ELM327 OBD-II dongle via BLE",
+        "NSBluetoothPeripheralUsageDescription": "Required to connect to the ELM327 OBD-II dongle via BLE"
+      }
+    },
+    "android": {
+      "package": "com.yakoveka.ratioobd",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png",
+        "backgroundColor": "#25142E"
+      }
+    },
+    "plugins": [
+      "expo-dev-client",
+      "expo-sqlite",
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "modes": [
+            "central"
+          ]
+        }
+      ],
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#25142E"
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/saira/400Regular/Saira_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/saira/500Medium/Saira_500Medium.ttf",
+            "./node_modules/@expo-google-fonts/saira/600SemiBold/Saira_600SemiBold.ttf",
+            "./node_modules/@expo-google-fonts/exo-2/400Regular/Exo2_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/exo-2/500Medium/Exo2_500Medium.ttf",
+            "./node_modules/@expo-google-fonts/exo-2/600SemiBold/Exo2_600SemiBold.ttf"
+          ]
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": ["en", "ru"]
+        }
+      ]
+    ],
+    "locales": {
+      "ru": "./locales/ru.json"
+    }
+  }
+}

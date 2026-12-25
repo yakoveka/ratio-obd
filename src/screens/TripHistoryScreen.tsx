@@ -1,0 +1,170 @@
+import React, { useCallback, useState } from 'react';
+import { View, Text, Pressable, FlatList, StyleSheet, useWindowDimensions } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { PRINT_SCALE, type FanPoint } from '../core/analysis/gearFan';
+import type { GearPeak } from '../core/analysis/summary';
+import { GP5 } from '../core/vehicles/gp5';
+import { useTrips } from '../hooks/useTrips';
+import { useTripTimeline } from '../hooks/useTripTimeline';
+import type { TripListItem } from '../services/storage/Export';
+import { GearFan } from '../components/GearFan';
+import { TripReplay } from '../components/TripReplay';
+import { tripDate } from '../components/tripDate';
+import { Button, Screen, text } from '../components/ui';
+import { M } from '../i18n';
+import { COLORS, FONTS, GUTTER } from '../theme';
+
+const PANEL_PADDING = 16;
+const LARGE_PRINT_RATIO = 0.72;
+
+const duration = (trip: TripListItem): string =>
+  trip.endedAt === null
+    ? M.trips.recording
+    : M.trips.minutes(Math.round((Date.parse(trip.endedAt) - Date.parse(trip.startedAt)) / 60000));
+
+/** The row's headline: the distance, or the duration when there is none. */
+const headline = (trip: TripListItem): string => {
+  const km = trip.summary?.distanceKm ?? null;
+  return km === null ? duration(trip) : M.trips.distance(M.num.fixed(km, 1));
+};
+
+/** The row's last line: what the summary knows when it has the numbers, else the raw reading count. */
+const subtitle = (trip: TripListItem): string => {
+  const summary = trip.summary;
+  if (summary !== null && summary.distanceKm !== null && summary.engineOnFraction !== null) {
+    return M.trips.subtitle(duration(trip), Math.round(summary.engineOnFraction * 100));
+  }
+  return M.trips.readings(trip.readings);
+};
+
+/** What an opened row shows: the summary's lines, or why there is none. */
+const detailLines = (trip: TripListItem): string[] => {
+  const summary = trip.summary;
+  if (summary === null) return [trip.readings === 0 ? M.trips.noReadings : M.trips.noSummary];
+  const lines: string[] = [];
+  if (summary.evWhileMoving !== null) lines.push(M.trips.electric(Math.round(summary.evWhileMoving * 100)));
+  lines.push(M.trips.engineTransitions(summary.engineTransitions));
+  if (summary.warmup.length === 0) lines.push(M.trips.neverWarm);
+  for (const point of summary.warmup) {
+    const engine = M.num.fixed(point.engineS / 60, 1);
+    const clock = M.num.fixed(point.atS / 60, 1);
+    lines.push(M.trips.warmup(point.targetC, engine, clock));
+  }
+  lines.push(
+    summary.gearPeaks.length === 0
+      ? M.trips.noGearPeaks
+      : M.trips.gearPeaks(summary.gearPeaks.map((p: GearPeak): string => M.num.fixed(p.rpmPerKmh, 1))),
+  );
+  if (summary.distancePid31Km !== null) {
+    lines.push(M.trips.distanceCounter(M.num.fixed(summary.distancePid31Km, 0)));
+  }
+  lines.push(M.trips.readings(trip.readings));
+  return lines;
+};
+
+/** A trip with no print stored yet. One array, so the fan keeps its drawing between frames. */
+const NO_PRINT: readonly FanPoint[] = [];
+
+interface OpenTripProps {
+  trip: TripListItem;
+  width: number;
+}
+
+/** An opened trip's fan, replay and charts; the fan alone until its readings are loaded. */
+const OpenTrip = ({ trip, width }: OpenTripProps): React.JSX.Element => {
+  const { loading, timeline, error } = useTripTimeline(trip.id);
+  const print = trip.print ?? NO_PRINT;
+  const fanHeight = width * LARGE_PRINT_RATIO;
+  if (timeline !== null) {
+    return <TripReplay profile={GP5} timeline={timeline} print={print} width={width} fanHeight={fanHeight} />;
+  }
+  return (
+    <>
+      <GearFan profile={GP5} scale={PRINT_SCALE} width={width} height={fanHeight} labels print={print} />
+      {error !== null && <Text style={text.error}>{error}</Text>}
+      {error === null && <Text style={text.muted}>{loading ? M.trips.loadingReplay : M.trips.tooShort}</Text>}
+    </>
+  );
+};
+
+const TripHistoryScreen = (): React.JSX.Element => {
+  const { trips, error, refresh, share } = useTrips();
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const printWidth = useWindowDimensions().width - 2 * GUTTER;
+  useFocusEffect(
+    useCallback((): void => {
+      refresh();
+    }, [refresh]),
+  );
+
+  const renderTrip = ({ item }: { item: TripListItem }): React.JSX.Element => {
+    const open = expandedId === item.id;
+    return (
+      <View style={[styles.trip, open && styles.open]}>
+        <Pressable
+          style={styles.row}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={(): void => setExpandedId(open ? null : item.id)}
+        >
+          {!open && (
+            <GearFan profile={GP5} scale={PRINT_SCALE} width={84} height={72} print={item.print ?? []} />
+          )}
+          <View style={styles.details}>
+            <Text style={styles.headline}>{headline(item)}</Text>
+            <Text style={text.muted}>{tripDate(item.startedAt)}</Text>
+            <Text style={text.muted}>{subtitle(item)}</Text>
+          </View>
+        </Pressable>
+        {open && (
+          <>
+            {item.endedAt !== null && <OpenTrip trip={item} width={printWidth} />}
+            {detailLines(item).map(
+              (line: string): React.JSX.Element => (
+                <Text key={line} style={text.body}>
+                  {line}
+                </Text>
+              ),
+            )}
+            {item.endedAt !== null && <Button title={M.trips.share} onPress={(): void => share(item)} />}
+          </>
+        )}
+      </View>
+    );
+  };
+
+  return (
+    <Screen>
+      <Text style={text.title}>{M.trips.title}</Text>
+      {error !== null && <Text style={text.error}>{error}</Text>}
+      <FlatList
+        style={styles.list}
+        data={trips ?? []}
+        extraData={expandedId}
+        keyExtractor={(trip: TripListItem): string => trip.id}
+        ListEmptyComponent={
+          <Text style={text.muted}>{trips === null ? M.trips.loading : M.trips.empty}</Text>
+        }
+        renderItem={renderTrip}
+      />
+    </Screen>
+  );
+};
+
+const styles = StyleSheet.create({
+  // The list reaches past the gutter so an open trip's panel can be wider than the text above it.
+  list: { marginTop: 12, marginHorizontal: -PANEL_PADDING },
+  trip: { paddingHorizontal: PANEL_PADDING, paddingVertical: 12 },
+  open: { backgroundColor: COLORS.raised, borderRadius: 22, paddingVertical: PANEL_PADDING, marginVertical: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  details: { flex: 1 },
+  headline: {
+    fontFamily: FONTS.semibold,
+    fontSize: 24,
+    lineHeight: 30,
+    fontVariant: ['tabular-nums'],
+    color: COLORS.text,
+  },
+});
+
+export default TripHistoryScreen;

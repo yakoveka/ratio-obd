@@ -1,0 +1,13 @@
+duration        17.9 min, RPM/speed polled at 2.9 Hz
+RPM samples     2.9 Hz, largest gap 1.4 s
+distance        5.5 km integrated from speed (PID 31: 5 km)
+engine          on 38% of the time, 74 start/stop transitions
+EV while moving 59%
+coolant         58.0 -> 79.0 °C; 60 °C at 2.6 min (engine 0.5 min), 70 °C at 4.2 min (engine 1.5 min), 80 °C at 7.4 min (engine 2.9 min)
+HV charge (5B)  start 55.294, range 47.84..70.59%, end 56.863
+LTFT            0.78..1.56%
+STFT            -12.50..6.25%
+12V module      14.34..14.52 V
+absolute load   max 98.431% (6 implausible samples ignored)
+gear peaks      36.0 ±0.9 rpm/(km/h), ratio 0.862 (n=50); 49.0 ±1.2 rpm/(km/h), ratio 1.172 (n=175); 67.3 ±1.7 rpm/(km/h), ratio 1.610 (n=214); 91.2 ±2.4 rpm/(km/h), ratio 2.181 (n=149)
+reference       1: 151.1, 2: 85.9, 3: 56.3, 4: 40.8, 5: 33.6, 6: 28.1, 7: 23.2 rpm/(km/h) (GEAR_RATIOS.md, unsourced)

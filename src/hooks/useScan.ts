@@ -1,0 +1,38 @@
+import { useCallback, useState } from 'react';
+import { useStore } from 'zustand';
+import type { StoreApi } from 'zustand/vanilla';
+import type { ScanResult } from '../core/obd/scan';
+import { GP5 } from '../core/vehicles/gp5';
+import { M } from '../i18n';
+import { connectDongle } from '../services/ble/Transport';
+import { shareScan } from '../services/scan/shareScan';
+import { createScanStore } from './scan';
+import type { ScanState } from './scan';
+import { getBleManager } from './useLiveSession';
+
+/** The Scan tab's state: the scan store plus the share action and its last failure. */
+export interface ScanView extends ScanState {
+  share: () => void;
+  shareError: string | null;
+}
+
+let store: StoreApi<ScanState> | null = null;
+
+const getStore = (): StoreApi<ScanState> => {
+  if (store === null) store = createScanStore(() => connectDongle(getBleManager()), GP5);
+  return store;
+};
+
+/** The scan state and the two actions the Scan tab calls. */
+export const useScan = (): ScanView => {
+  const state = useStore(getStore());
+  // Kept with the result it failed on: a new attempt clears it, and a new scan hides it.
+  const [shareError, setShareError] = useState<{ result: ScanResult; message: string } | null>(null);
+  const share = useCallback((): void => {
+    const result = getStore().getState().result;
+    if (result === null) return;
+    setShareError(null);
+    shareScan(result, GP5, M).catch((e: unknown): void => setShareError({ result, message: String(e) }));
+  }, []);
+  return { ...state, share, shareError: shareError?.result === state.result ? shareError.message : null };
+};

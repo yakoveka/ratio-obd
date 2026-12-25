@@ -1,0 +1,73 @@
+import React, { useMemo } from 'react';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import type { ScanLine, ScanSection } from '../core/report/scanReport';
+import { scanSections } from '../core/report/scanReport';
+import { GP5 } from '../core/vehicles/gp5';
+import { useLiveSession } from '../hooks/useLiveSession';
+import { useScan } from '../hooks/useScan';
+import { Button, Screen, text } from '../components/ui';
+import { M } from '../i18n';
+import { COLORS, FONTS } from '../theme';
+
+const ScanScreen = (): React.JSX.Element => {
+  const scan = useScan();
+  const live = useLiveSession();
+  const liveBusy = live.status === 'connecting' || live.status === 'live' || live.status === 'reconnecting';
+  const scanning = scan.status === 'scanning';
+  const sections = useMemo((): ScanSection[] => (scan.result === null ? [] : scanSections(scan.result, GP5, M)), [
+    scan.result,
+  ]);
+  const readAt = sections[0]?.lines[0]?.value ?? '';
+
+  return (
+    <Screen>
+      <ScrollView>
+        <Text style={text.title}>{M.scanScreen.title}</Text>
+        <Text style={text.muted}>{M.scanScreen.intro}</Text>
+        <Button
+          title={scanning ? M.scanScreen.scanning : M.scanScreen.run}
+          disabled={scanning || liveBusy}
+          onPress={(): void => {
+            void scan.run();
+          }}
+        />
+        {liveBusy && <Text style={styles.hint}>{M.scanScreen.busy}</Text>}
+        {scan.error !== null && <Text style={text.error}>{M.fault(scan.error)}</Text>}
+        {scan.shareError !== null && <Text style={text.error}>{scan.shareError}</Text>}
+        {scan.result !== null && (
+          <>
+            {sections.map(
+              (section: ScanSection): React.JSX.Element => (
+                <View key={section.title} style={styles.section}>
+                  <Text style={text.heading}>{section.title}</Text>
+                  {section.note !== null && <Text style={styles.note}>{section.note}</Text>}
+                  {section.lines.map(
+                    (line: ScanLine, i: number): React.JSX.Element => (
+                      <View key={`${line.label}-${i}`} style={styles.line}>
+                        <Text style={text.muted}>{line.label}</Text>
+                        <Text style={text.value}>{line.value}</Text>
+                        {line.note !== null && <Text style={styles.note}>{line.note}</Text>}
+                      </View>
+                    ),
+                  )}
+                </View>
+              ),
+            )}
+            <Button title={M.scanScreen.share} onPress={scan.share} />
+            <Text style={styles.footer}>{M.scanScreen.footer(readAt)}</Text>
+          </>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+};
+
+const styles = StyleSheet.create({
+  hint: { ...StyleSheet.flatten(text.muted), marginTop: 8 },
+  section: { marginTop: 28 },
+  line: { marginTop: 8 },
+  note: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 18, color: COLORS.muted, marginTop: 2 },
+  footer: { ...StyleSheet.flatten(text.muted), marginTop: 16, marginBottom: 20 },
+});
+
+export default ScanScreen;

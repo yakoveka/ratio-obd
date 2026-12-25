@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSBluetoothAlwaysUsageDescription": "Нужен для подключения к адаптеру ELM327 OBD-II по Bluetooth",
+    "NSBluetoothPeripheralUsageDescription": "Нужен для подключения к адаптеру ELM327 OBD-II по Bluetooth"
+  }
+}
