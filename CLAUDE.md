@@ -18,7 +18,7 @@ npx expo run:android         # Build and install on Android
 
 - `src/core/` — Pure TypeScript. Do not import React, BLE, SQLite, or `services/`. Tested with fakes and anonymized fixtures in `test/fixtures/`.
   - `src/core/elm/` — Read-only command whitelist (`whitelist.ts`) and per-ECU ISO-TP reply parser (`parser.ts`, 11-bit and 29-bit CAN).
-  - `src/core/obd/` — PID registry, diagnostics (Modes 01/02/03/06/07/0A), Mode 09 vehicle info, session init/probes, tiered polling scheduler, scan runner, glossary, error codes.
+  - `src/core/obd/` — PID registry, diagnostics (Modes 01/02/03/06/07/0A), offline SAE J2012 DTC descriptions (`dtc.ts`, `dtcData.json`), Mode 09 vehicle info, session init/probes, tiered polling scheduler, scan runner, glossary, error codes.
   - `src/core/analysis/` — Trip summaries, gear inference, gear fan geometry, trip prints, timelines, health checks, cross-trip trends.
   - `src/core/report/` — Scan report sections and standalone HTML renderer.
   - `src/core/vehicles/` — `generic.ts` (`VehicleProfile` + `GENERIC`), tuned model profiles (e.g. `gp5.ts`), and `registry.ts` (central profile registry + default fallback).

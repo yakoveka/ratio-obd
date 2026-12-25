@@ -106,7 +106,7 @@ describe('healthChecks in Russian', () => {
 
   it('writes the lines in Russian with decimal commas', () => {
     for (const check of checks) expect(`${check.label} ${check.line}`).toMatch(/[а-яё]/);
-    expect(line('faults')).toContain('0E P0301 (сохранённый)');
+    expect(line('faults')).toContain('0E P0301 — Cylinder 1 Misfire Detected (сохранённый)');
     expect(line('readiness')).toContain('Не завершены: 0E катализатор');
     expect(line('ltft')).toMatch(/\d,\d.*%/);
     expect(line('voltage')).toContain('13,1 В');
@@ -129,10 +129,11 @@ describe('faults', () => {
     expect(check.line).toContain('Warning light on');
   });
 
-  it('names the ECU, code and kind of every stored fault', () => {
-    const check = of('faults', { rows: [], diagnostics: { '0E': ecu({ stored: ['P0301'] }) } });
+  it('names the ECU, code, description and kind of every stored fault', () => {
+    const check = of('faults', { rows: [], diagnostics: { '0E': ecu({ stored: ['P0301'], pending: ['P1456'] }) } });
     expect(check.status).toBe('watch');
-    expect(check.line).toContain('0E P0301 (stored)');
+    expect(check.line).toContain('0E P0301 — Cylinder 1 Misfire Detected (stored)');
+    expect(check.line).toContain('0E P1456 — Manufacturer-specific powertrain code (pending)');
   });
 
   it('is unknown when no diagnostics were read', () => {

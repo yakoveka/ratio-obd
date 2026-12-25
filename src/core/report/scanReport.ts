@@ -12,6 +12,7 @@ import {
   type UnitSystem,
 } from '../i18n/units';
 import type { Monitor } from '../obd/diagnostics';
+import { formatDtc } from '../obd/dtc';
 import { glossaryText } from '../obd/glossary';
 import type { ScanResult } from '../obd/scan';
 import type { VehicleProfile } from '../vehicles/generic';
@@ -41,7 +42,7 @@ const localDateTime = (iso: string): string => {
 };
 
 const codes = (list: readonly string[], m: Messages): string =>
-  list.length === 0 ? m.report.faults.none : list.join(', ');
+  list.length === 0 ? m.report.faults.none : list.map((code: string): string => formatDtc(code, m)).join('; ');
 
 const light = (mil: boolean | undefined, m: Messages): string =>
   mil === undefined ? m.report.notReported : mil ? m.report.faults.on : m.report.faults.off;
@@ -84,7 +85,7 @@ const faultSection = (r: ScanResult, m: Messages): ScanSection => ({
       {
         label: m.report.ecu(ecu),
         value: m.report.faults.line(light(entry.mil, m), stored, codes(entry.pending, m), codes(entry.permanent, m)),
-        note: dtc === null ? null : m.report.faults.freezeFrame(dtc),
+        note: dtc === null ? null : m.report.faults.freezeFrame(formatDtc(dtc, m)),
       },
     ];
   }),

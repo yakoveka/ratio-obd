@@ -74,6 +74,34 @@ describe('scanSections on the GP5', () => {
     );
   });
 
+  it('shows plain-language DTC descriptions and fallbacks for faults and freeze frames', () => {
+    const entry = diagnostics['0E'];
+    if (entry === undefined) throw new Error('the fixture has no 0E entry');
+    const withFaults: ScanResult = {
+      ...result,
+      ecus: ['0E'],
+      diagnostics: {
+        '0E': {
+          ...entry,
+          mil: true,
+          stored: ['P0420'],
+          pending: ['P1456'],
+          permanent: [],
+          freeze_frame: { dtc: 'P0420', values: {} },
+        },
+      },
+    };
+    const faultLine = section(scanSections(withFaults, GP5, EN), 'Warning light and fault codes').lines[0];
+    expect(faultLine?.value).toBe(
+      'Warning light on · stored: P0420 — Catalyst System Efficiency Below Threshold Bank 1 · pending: P1456 — Manufacturer-specific powertrain code · permanent: none',
+    );
+    expect(faultLine?.note).toBe('Freeze frame for P0420 — Catalyst System Efficiency Below Threshold Bank 1');
+
+    const ruFaultLine = section(scanSections(withFaults, GP5, RU), 'Лампа Check Engine и коды ошибок').lines[0];
+    expect(ruFaultLine?.value).toContain('P0420 — Catalyst System Efficiency Below Threshold Bank 1');
+    expect(ruFaultLine?.value).toContain('P1456 — Заводской код силовой установки');
+  });
+
   it('says when the unit reports more stored codes than the code list returned', () => {
     const entry = diagnostics['0E'];
     if (entry === undefined) throw new Error('the fixture has no 0E entry');
@@ -243,14 +271,23 @@ describe('scanHtml', () => {
     expect(html).not.toContain('healthy');
   });
 
-  it('escapes text a control unit stored', () => {
+  it('escapes text a control unit stored, including fault codes', () => {
+    const entry = diagnostics['0E'];
+    if (entry === undefined) throw new Error('the fixture has no 0E entry');
     const planted: ScanResult = {
       ...result,
+      diagnostics: {
+        ...diagnostics,
+        '0E': { ...entry, stored: ['<img src=x>', 'P0420'] },
+      },
       info: { '05': { vin: null, calibrationIds: ['<b>'], ecuName: null } },
     };
     const plantedHtml = scanHtml(planted, GP5, EN);
     expect(plantedHtml).not.toContain('<b>');
     expect(plantedHtml).toContain('&#60;b&#62;');
+    expect(plantedHtml).not.toContain('<img src=x>');
+    expect(plantedHtml).toContain('&#60;IMG SRC=X&#62;');
+    expect(plantedHtml).toContain('P0420 — Catalyst System Efficiency Below Threshold Bank 1');
   });
 
   it('converts distances and temperatures when rendered in imperial units', () => {

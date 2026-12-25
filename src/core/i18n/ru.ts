@@ -322,7 +322,7 @@ export const RU: Messages = {
       missing: (ecu: string, reported: number, listed: number): string =>
         `ЭБУ ${ecu} сообщает о сохранённых кодах: ${reported}, а в списке пришло: ${listed}`,
       lightOn: 'Лампа Check Engine горит. ',
-      codes: (codes: readonly string[]): string => `Коды: ${codes.join(', ')}`,
+      codes: (codes: readonly string[]): string => `Коды: ${codes.join('; ')}`,
       noCodes: 'Сохранённых кодов нет',
       scanAgain: (missing: readonly string[]): string => `. ${missing.join('; ')}: повторите скан`,
       ok: (ecus: readonly string[]): string => `Лампа Check Engine не горит, кодов нет: ЭБУ ${ecus.join(', ')}`,
@@ -469,6 +469,18 @@ export const RU: Messages = {
     documentTitle: (date: string): string => `Скан OBD-II ${date}`,
     footer: (date: string): string =>
       `В этом отчёте то, что блоки управления машины сообщили ${date}. Это не оценка состояния машины. Скан только для чтения, сделан в Ratio OBD; в машину ничего не записано.`,
+  },
+
+  dtc: {
+    system: {
+      powertrain: 'силовой установки',
+      chassis: 'шасси',
+      body: 'кузова',
+      network: 'сети',
+    },
+    manufacturer: (system: string): string => `Заводской код ${system}`,
+    unknownGeneric: (system: string): string => `Неизвестный общий код ${system}`,
+    unknown: 'Неизвестный код ошибки',
   },
 
   settings: {

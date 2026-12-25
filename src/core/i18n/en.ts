@@ -249,7 +249,7 @@ export const EN = {
       missing: (ecu: string, reported: number, listed: number): string =>
         `${ecu} reports ${reported} stored codes but the code list returned ${listed}`,
       lightOn: 'Warning light on. ',
-      codes: (codes: readonly string[]): string => `Codes: ${codes.join(', ')}`,
+      codes: (codes: readonly string[]): string => `Codes: ${codes.join('; ')}`,
       noCodes: 'No codes stored',
       scanAgain: (missing: readonly string[]): string => `. ${missing.join('; ')}: scan again`,
       ok: (ecus: readonly string[]): string => `Warning light off, no codes on ${ecus.join(', ')}`,
@@ -397,6 +397,18 @@ export const EN = {
     documentTitle: (date: string): string => `OBD-II scan ${date}`,
     footer: (date: string): string =>
       `This report lists what the car's control units reported on ${date}. It is not an assessment of the car's condition. Read-only scan by Ratio OBD; nothing was written to the car.`,
+  },
+
+  dtc: {
+    system: {
+      powertrain: 'powertrain',
+      chassis: 'chassis',
+      body: 'body',
+      network: 'network',
+    },
+    manufacturer: (system: string): string => `Manufacturer-specific ${system} code`,
+    unknownGeneric: (system: string): string => `Unknown generic ${system} code`,
+    unknown: 'Unknown fault code',
   },
 
   settings: {

@@ -17,6 +17,7 @@ import {
   type UnitSystem,
 } from '../i18n/units';
 import { misfireCounts, type Diagnostics, type EcuDiagnostics } from '../obd/diagnostics';
+import { formatDtc } from '../obd/dtc';
 import type { VehicleProfile } from '../vehicles/generic';
 import { series, summarize, type SummaryRow, type TripSummary } from './summary';
 
@@ -90,7 +91,7 @@ const faultsCheck = (diagnostics: Diagnostics | null, m: Messages): HealthCheck 
   for (const [ecu, entry] of ecus) {
     if (entry.mil === true) mil = true;
     for (const kind of DTC_KINDS) {
-      for (const code of entry[kind]) codes.push(`${ecu} ${code} (${t.kinds[kind]})`);
+      for (const code of entry[kind]) codes.push(`${ecu} ${formatDtc(code, m)} (${t.kinds[kind]})`);
     }
     if (entry.dtc_count !== undefined && entry.dtc_count > entry.stored.length) {
       missing.push(t.missing(ecu, entry.dtc_count, entry.stored.length));
