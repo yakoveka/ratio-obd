@@ -14,6 +14,12 @@ Read-only OBD-II telemetry, trip logging, and plain-language diagnostics app for
 - **Bilingual:** English and Russian (`src/core/i18n/`).
 - **Free v1:** Fully offline, no account, no cloud sync, no paywall.
 
+## Store & Privacy
+
+- **Support page:** `https://yakoveka.github.io/ratio-obd/` (`docs/index.html`)
+- **Privacy Policy:** `https://yakoveka.github.io/ratio-obd/privacy` (`docs/privacy/index.html`)
+- **Release runbook & store copy:** `docs/store/release-checklist.md`, `docs/store/metadata.md`
+
 ## Requirements
 
 - A genuine BLE ELM327 adapter (e.g. Vgate iCar Pro 2S BLE). Cheap ELM327 clones often return corrupt PID data and are not recommended.

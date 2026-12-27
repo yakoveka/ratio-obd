@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ratio OBD — Read-only OBD-II Telemetry &amp; Diagnostics</title>
+  <meta name="description" content="Ratio OBD support and overview: read-only OBD-II telemetry, trip replay, health checks, and offline scan reports for iOS and Android.">
+  <style>
+    :root {
+      --ground: #25142E;
+      --raised: #38224A;
+      --border: #4D3264;
+      --text: #F4EFFA;
+      --muted: #B9A6CC;
+      --engine: #FF9E5E;
+      --electric: #8FE3F2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 20px 64px;
+      background: var(--ground);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.65;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--engine);
+    }
+    nav {
+      display: flex;
+      gap: 16px;
+      font-size: 14px;
+    }
+    nav a {
+      color: var(--electric);
+      text-decoration: none;
+    }
+    nav a:hover { text-decoration: underline; }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 30px;
+      line-height: 1.2;
+    }
+    .lead {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 16px;
+    }
+    .card {
+      background: var(--raised);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+    .card p, .card ul {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+    .card p + p, .card p + ul {
+      margin-top: 10px;
+    }
+    .card ul {
+      padding-left: 20px;
+    }
+    .card li + li {
+      margin-top: 6px;
+    }
+    a {
+      color: var(--electric);
+    }
+    footer {
+      margin-top: 40px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="brand">Ratio OBD</span>
+      <nav aria-label="Primary">
+        <a href="./privacy">Privacy Policy</a>
+        <a href="https://github.com/yakoveka/ratio-obd/issues">Support</a>
+      </nav>
+    </header>
+
+    <h1>Ratio OBD</h1>
+    <p class="lead">Read-only OBD-II telemetry, trip logging, and plain-language diagnostics for iOS and Android. Fully offline, free, and private.</p>
+
+    <div class="card">
+      <h2>Supported adapters</h2>
+      <p>Ratio OBD connects to Bluetooth Low Energy (BLE) ELM327 OBD-II adapters such as the <strong>Vgate iCar Pro 2S BLE</strong>. Cheap unbranded ELM327 clones often return corrupted sensor frames and are not recommended.</p>
+      <p>Every command sent to the adapter passes a strict read-only whitelist. Ratio OBD never writes to the vehicle or clears fault codes.</p>
+    </div>
+
+    <div class="card">
+      <h2>Try without an adapter (Demo Mode)</h2>
+      <p>Open <strong>Settings → Demo data → Load demo data</strong> (or tap the prompt on any empty Trips, Health, or Scan screen) to explore bundled sample trips, interactive Gear Fan replay, health trends, and a sample diagnostic scan report.</p>
+    </div>
+
+    <div class="card">
+      <h2>Support &amp; bug reports</h2>
+      <p>Need help connecting an adapter, requesting a vehicle profile, or reporting a bug? Open an issue on GitHub:</p>
+      <p><a href="https://github.com/yakoveka/ratio-obd/issues">github.com/yakoveka/ratio-obd/issues</a></p>
+    </div>
+
+    <div class="card">
+      <h2>Privacy</h2>
+      <p>Ratio OBD collects zero data and stores everything locally on your device. Read the full <a href="./privacy">Privacy Policy (EN / RU)</a>.</p>
+    </div>
+
+    <footer>
+      Ratio OBD — Offline &amp; read-only OBD-II diagnostics.
+    </footer>
+  </main>
+</body>
+</html>

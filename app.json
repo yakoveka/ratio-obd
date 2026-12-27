@@ -2,21 +2,24 @@
   "expo": {
     "name": "Ratio OBD",
     "slug": "ratio-obd",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.yakoveka.ratioobd",
+      "buildNumber": "1",
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
+        "ITSAppUsesNonExemptEncryption": false,
         "NSBluetoothAlwaysUsageDescription": "Required to connect to the ELM327 OBD-II dongle via BLE",
         "NSBluetoothPeripheralUsageDescription": "Required to connect to the ELM327 OBD-II dongle via BLE"
       }
     },
     "android": {
       "package": "com.yakoveka.ratioobd",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
@@ -31,9 +34,7 @@
         "react-native-ble-plx",
         {
           "isBackgroundEnabled": false,
-          "modes": [
-            "central"
-          ]
+          "neverForLocation": true
         }
       ],
       "expo-status-bar",
