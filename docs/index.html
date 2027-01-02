@@ -61,10 +61,27 @@
       line-height: 1.2;
     }
     .lead {
-      margin: 0 0 24px;
+      margin: 0 0 20px;
       color: var(--muted);
       font-size: 16px;
     }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 0 0 24px;
+    }
+    .button {
+      display: inline-block;
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: var(--engine);
+      color: var(--ground);
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .button:hover { opacity: 0.9; }
     .card {
       background: var(--raised);
       border: 1px solid var(--border);
@@ -107,6 +124,7 @@
     <header>
       <span class="brand">Ratio OBD</span>
       <nav aria-label="Primary">
+        <a href="https://apps.apple.com/app/ratio-obd/id6854102942">App Store</a>
         <a href="./privacy">Privacy Policy</a>
         <a href="https://github.com/yakoveka/ratio-obd/issues">Support</a>
       </nav>
@@ -114,6 +132,9 @@
 
     <h1>Ratio OBD</h1>
     <p class="lead">Read-only OBD-II telemetry, trip logging, and plain-language diagnostics for iOS and Android. Fully offline, free, and private.</p>
+    <p class="actions">
+      <a class="button" href="https://apps.apple.com/app/ratio-obd/id6854102942">Download on the App Store</a>
+    </p>
 
     <div class="card">
       <h2>Supported adapters</h2>

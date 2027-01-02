@@ -16,6 +16,7 @@ Read-only OBD-II telemetry, trip logging, and plain-language diagnostics app for
 
 ## Store & Privacy
 
+- **App Store (iOS):** [Ratio OBD on the App Store](https://apps.apple.com/app/ratio-obd/id6854102942)
 - **Support page:** `https://yakoveka.github.io/ratio-obd/` (`docs/index.html`)
 - **Privacy Policy:** `https://yakoveka.github.io/ratio-obd/privacy` (`docs/privacy/index.html`)
 - **Release runbook & store copy:** `docs/store/release-checklist.md`, `docs/store/metadata.md`
